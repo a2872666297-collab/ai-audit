@@ -1,0 +1,38 @@
+{
+  "version": "1.0",
+  "paths": {
+    "audits": "audits",
+    "learning": "learning"
+  },
+  "budgets": {
+    "small": {
+      "max_files": 300,
+      "input_tokens": 45000,
+      "output_tokens": 9000
+    },
+    "medium": {
+      "max_files": 3000,
+      "input_tokens": 100000,
+      "output_tokens": 16000
+    },
+    "large": {
+      "max_files": null,
+      "input_tokens": 160000,
+      "output_tokens": 20000
+    }
+  },
+  "model_routing": {
+    "tier1": "cheap-model-alias",
+    "tier2": "strong-model-alias",
+    "note": "填写宿主环境实际可用的模型别名；仅为路由占位，不包含任何密钥"
+  },
+  "knowledge_update": {
+    "allow_web_verification": false
+  },
+  "report": {
+    "max_deep_terms": 8,
+    "min_output_samples": 3,
+    "max_output_samples": 5,
+    "default_seed": 42
+  }
+}

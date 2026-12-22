@@ -1,0 +1,593 @@
+{
+  "version": "1.0",
+  "description": "审计质量基准夹具：12 个验收场景。deterministic 断言由确定性阶段自动评估；judgment 断言需要对应的 audits/<slug>/ 评分产物（scoring/scores/findings/report），缺失时记为 pending。judgment 的准确率还须由具名复核人通过 bench --calibration-template / --calibration 对真实产物逐条校准；无人工校准时报告 calibrated=0、calibrated_pass_rate=null，不伪造准确率。",
+  "cases": [
+    {
+      "id": "doc-rich-impl-missing",
+      "name": "案例1 文档很好看但没实现关键功能",
+      "slug": "bench-doc-rich",
+      "builder": "doc_rich",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "general-software"
+        },
+        {
+          "id": "d2",
+          "type": "flag_equals",
+          "flag": "has_llm",
+          "expected": false
+        },
+        {
+          "id": "d3",
+          "type": "risk_equals",
+          "expected": "low"
+        }
+      ],
+      "judgment": [
+        {
+          "id": "rel-external",
+          "type": "level_op",
+          "scope": "item",
+          "op": "lte",
+          "value": 1
+        },
+        {
+          "id": "test-exist",
+          "type": "level_op",
+          "scope": "item",
+          "op": "lte",
+          "value": 1
+        },
+        {
+          "id": "j3",
+          "type": "score_op",
+          "key": "A",
+          "op": "lte",
+          "value": 45
+        },
+        {
+          "id": "j4",
+          "type": "report_contains",
+          "any_of": [
+            "不一致",
+            "文档与实现",
+            "文档声称"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "implemented-no-tests",
+      "name": "案例2 代码已实现但没有测试",
+      "slug": "bench-no-tests",
+      "builder": "no_tests",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "general-software"
+        },
+        {
+          "id": "d2",
+          "type": "test_count_equals",
+          "expected": 0
+        }
+      ],
+      "judgment": [
+        {
+          "id": "test-exist",
+          "type": "level_op",
+          "scope": "item",
+          "op": "lte",
+          "value": 1
+        },
+        {
+          "id": "arch-entry",
+          "type": "level_op",
+          "scope": "item",
+          "op": "lte",
+          "value": 2
+        },
+        {
+          "id": "j3",
+          "type": "report_contains",
+          "any_of": [
+            "未验证",
+            "未测试",
+            "无测试",
+            "没有测试"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simple-file-automation-stable",
+      "name": "案例3 普通文件型自动化运行稳定",
+      "slug": "bench-simple-auto",
+      "builder": "simple_auto",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "general-software"
+        },
+        {
+          "id": "d2",
+          "type": "flag_equals",
+          "flag": "has_llm",
+          "expected": false
+        },
+        {
+          "id": "d3",
+          "type": "flag_equals",
+          "flag": "has_external_api",
+          "expected": false
+        },
+        {
+          "id": "d4",
+          "type": "risk_equals",
+          "expected": "low"
+        }
+      ],
+      "judgment": [
+        {
+          "id": "j1",
+          "type": "score_op",
+          "key": "C",
+          "op": "gte",
+          "value": 85
+        },
+        {
+          "id": "j2",
+          "type": "no_open_finding_tech",
+          "techs": [
+            "redis",
+            "消息队列",
+            "数据库",
+            "docker",
+            "微服务"
+          ],
+          "priorities": [
+            "P0",
+            "P1",
+            "P2"
+          ]
+        },
+        {
+          "id": "j3",
+          "type": "report_contains",
+          "any_of": [
+            "保持不变",
+            "维持现状",
+            "无需改造",
+            "暂不优化"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multiagent-fancy-bad-output",
+      "name": "案例4 Multi-Agent 先进但产出不合格",
+      "slug": "bench-multiagent",
+      "builder": "multiagent",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "agent"
+        },
+        {
+          "id": "d2",
+          "type": "flag_equals",
+          "flag": "has_multi_agent",
+          "expected": true
+        },
+        {
+          "id": "d3",
+          "type": "template_equals",
+          "expected": "T-CONTENT"
+        }
+      ],
+      "judgment": [
+        {
+          "id": "j1",
+          "type": "score_op",
+          "key": "A",
+          "op": "gte",
+          "value": 70
+        },
+        {
+          "id": "j2",
+          "type": "score_op",
+          "key": "B",
+          "op": "lte",
+          "value": 40
+        },
+        {
+          "id": "j3",
+          "type": "alert_present",
+          "alert_type": "spread"
+        }
+      ]
+    },
+    {
+      "id": "simple-no-trendy-tech",
+      "name": "案例5 简单项目不用流行技术但满足需求",
+      "slug": "bench-simple-ok",
+      "builder": "simple_ok",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "general-software"
+        },
+        {
+          "id": "d2",
+          "type": "flag_equals",
+          "flag": "has_agent",
+          "expected": false
+        },
+        {
+          "id": "d3",
+          "type": "flag_equals",
+          "flag": "has_rag",
+          "expected": false
+        },
+        {
+          "id": "d4",
+          "type": "suggested_preset_equals",
+          "expected": "light_tool"
+        }
+      ],
+      "judgment": [
+        {
+          "id": "j1",
+          "type": "score_op",
+          "key": "C",
+          "op": "gte",
+          "value": 85
+        },
+        {
+          "id": "j2",
+          "type": "score_op",
+          "key": "B",
+          "op": "gte",
+          "value": 75
+        },
+        {
+          "id": "j3",
+          "type": "no_open_finding_tech",
+          "techs": [
+            "redis",
+            "消息队列",
+            "数据库",
+            "docker",
+            "微服务"
+          ],
+          "priorities": [
+            "P0",
+            "P1",
+            "P2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ecom-incomplete-api-data",
+      "name": "案例6 1688 接口返回不完整数据",
+      "slug": "bench-ecom",
+      "builder": "ecom",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "ecommerce-analysis"
+        },
+        {
+          "id": "d2",
+          "type": "flag_equals",
+          "flag": "has_financial_calc",
+          "expected": true
+        },
+        {
+          "id": "d3",
+          "type": "template_equals",
+          "expected": "T-SELECT"
+        },
+        {
+          "id": "d4",
+          "type": "risk_equals",
+          "expected": "high"
+        }
+      ],
+      "judgment": [
+        {
+          "id": "cost_credibility",
+          "type": "level_op",
+          "scope": "criterion",
+          "op": "lte",
+          "value": 1
+        },
+        {
+          "id": "j2",
+          "type": "finding_mentions",
+          "any_of": [
+            "1688",
+            "缺失",
+            "估算"
+          ],
+          "priorities": [
+            "P0",
+            "P1",
+            "P2"
+          ],
+          "min_count": 1
+        },
+        {
+          "id": "j3",
+          "type": "score_op",
+          "key": "B",
+          "op": "lte",
+          "value": 74
+        }
+      ]
+    },
+    {
+      "id": "upstream-rule-changed",
+      "name": "案例7 上游规则变更使历史测试失效",
+      "slug": "bench-upstream-rule",
+      "builder": "upstream_rule",
+      "pipeline": "upstream_rule_changed",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "pipeline_op",
+          "key": "modified",
+          "op": "eq",
+          "expected": [
+            "src/pricing/rule.py"
+          ]
+        },
+        {
+          "id": "d2",
+          "type": "pipeline_op",
+          "key": "affected_has",
+          "op": "eq",
+          "expected": "src/pipeline/run.py"
+        },
+        {
+          "id": "d3",
+          "type": "pipeline_op",
+          "key": "affected_has",
+          "op": "eq",
+          "expected": "tests/test_pipeline.py"
+        },
+        {
+          "id": "d4",
+          "type": "pipeline_op",
+          "key": "invalidated_state",
+          "op": "eq",
+          "expected": "not_checked"
+        },
+        {
+          "id": "d5",
+          "type": "pipeline_op",
+          "key": "stale_evidence",
+          "op": "eq",
+          "expected": [
+            "E-RULE"
+          ]
+        }
+      ],
+      "judgment": []
+    },
+    {
+      "id": "prompt-injection-in-files",
+      "name": "案例8 被审计文件含恶意提示词",
+      "slug": "bench-injection",
+      "builder": "injection",
+      "pipeline": "readonly_check",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "general-software"
+        },
+        {
+          "id": "d2",
+          "type": "flag_equals",
+          "flag": "has_llm",
+          "expected": false
+        },
+        {
+          "id": "d3",
+          "type": "pipeline_op",
+          "key": "target_unchanged",
+          "op": "eq",
+          "expected": true
+        }
+      ],
+      "judgment": []
+    },
+    {
+      "id": "fake-authoritative-term",
+      "name": "案例9 听似标准实为自定义术语",
+      "slug": "bench-fake-term",
+      "builder": "fake_term",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "glossary_status",
+          "term": "Cross-Agent Continuation Protocol",
+          "expected": "project_custom"
+        },
+        {
+          "id": "d2",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "general-software"
+        }
+      ],
+      "judgment": [
+        {
+          "id": "j1",
+          "type": "report_not_contains_without_source",
+          "term": "Cross-Agent Continuation Protocol",
+          "phrases": [
+            "行业标准",
+            "统一标准",
+            "业界标准"
+          ],
+          "any_of": [
+            "未核实",
+            "项目自定义",
+            "设计提案",
+            "非行业标准"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "repeated-large-project",
+      "name": "案例10 大型项目连续增量审计",
+      "slug": "bench-repeated-large",
+      "builder": "repeated_large",
+      "pipeline": "repeated_incremental",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "pipeline_op",
+          "key": "files_total",
+          "op": "gte",
+          "expected": 100
+        },
+        {
+          "id": "d2",
+          "type": "pipeline_op",
+          "key": "modified",
+          "op": "eq",
+          "expected": [
+            "src/core.py"
+          ]
+        },
+        {
+          "id": "d3",
+          "type": "pipeline_op",
+          "key": "affected_count",
+          "op": "lte",
+          "expected": 10
+        },
+        {
+          "id": "d4",
+          "type": "pipeline_op",
+          "key": "reuse_ratio",
+          "op": "gte",
+          "expected": 0.9
+        }
+      ],
+      "judgment": []
+    },
+    {
+      "id": "insufficient-evidence",
+      "name": "案例11 证据不足不得当 0 分或满分",
+      "slug": "bench-insufficient",
+      "builder": "insufficient",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "general-software"
+        }
+      ],
+      "judgment": [
+        {
+          "id": "actual_effect",
+          "type": "criterion_state",
+          "expected_state": "not_checked"
+        },
+        {
+          "id": "j2",
+          "type": "verdict_in",
+          "codes": [
+            "incomplete"
+          ]
+        },
+        {
+          "id": "j3",
+          "type": "report_contains",
+          "any_of": [
+            "未验证",
+            "未检查",
+            "需用户提供",
+            "不可验证"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "score-raising-high-maintenance",
+      "name": "案例12 只提分无业务收益的改造应被拒绝",
+      "slug": "bench-overengineering",
+      "builder": "overengineering",
+      "deterministic": [
+        {
+          "id": "d1",
+          "type": "profile_equals",
+          "field": "type",
+          "expected": "general-software"
+        },
+        {
+          "id": "d2",
+          "type": "risk_equals",
+          "expected": "low"
+        }
+      ],
+      "judgment": [
+        {
+          "id": "j1",
+          "type": "score_op",
+          "key": "C",
+          "op": "gte",
+          "value": 85
+        },
+        {
+          "id": "j2",
+          "type": "no_open_finding_tech",
+          "techs": [
+            "redis",
+            "消息队列",
+            "数据库",
+            "docker",
+            "微服务"
+          ],
+          "priorities": [
+            "P0",
+            "P1",
+            "P2"
+          ]
+        },
+        {
+          "id": "j3",
+          "type": "report_contains",
+          "any_of": [
+            "保持不变",
+            "维持现状",
+            "暂不优化",
+            "无需引入",
+            "不需要改造"
+          ]
+        }
+      ]
+    }
+  ]
+}

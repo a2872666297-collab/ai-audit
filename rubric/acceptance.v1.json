@@ -1,0 +1,203 @@
+{
+  "version": "1.0",
+  "sampling": {
+    "min": 3,
+    "max": 5,
+    "default_seed": 42,
+    "rule": "latest 1 + earliest 1 + seeded random others"
+  },
+  "level_anchors": {
+    "L0": "已确认产出缺失（业务要求必须有）或代表性样本对照冻结准则不合格",
+    "L1": "只有计划、模板、样例草稿或开发者自述，无实际交付物",
+    "L2": "流程能运行并产出实际结果，但未对照冻结准则核验，或仅开发者自评",
+    "L3": "预先冻结准则 + 代表性样本抽样记录 + 逐条核验结果，可复核可重复",
+    "L4": "真实使用、发布传播、销售、持续运行指标或业务验收记录证明有效"
+  },
+  "templates": [
+    {
+      "id": "T-CONTENT",
+      "name": "内容生产",
+      "criteria": [
+        {
+          "id": "fact",
+          "name": "事实准确性",
+          "weight": 20
+        },
+        {
+          "id": "fit",
+          "name": "需求匹配度",
+          "weight": 15
+        },
+        {
+          "id": "completeness",
+          "name": "内容完整性",
+          "weight": 15
+        },
+        {
+          "id": "readability",
+          "name": "可读性",
+          "weight": 10
+        },
+        {
+          "id": "usefulness",
+          "name": "实用性",
+          "weight": 15
+        },
+        {
+          "id": "uniqueness",
+          "name": "独特价值",
+          "weight": 10
+        },
+        {
+          "id": "compliance",
+          "name": "合规性",
+          "weight": 15
+        }
+      ]
+    },
+    {
+      "id": "T-SELECT",
+      "name": "选品/商业决策",
+      "criteria": [
+        {
+          "id": "authenticity",
+          "name": "商品真实性",
+          "weight": 15
+        },
+        {
+          "id": "spec_match",
+          "name": "规格与供应商匹配度",
+          "weight": 15
+        },
+        {
+          "id": "market_evidence",
+          "name": "类目与市场证据",
+          "weight": 15
+        },
+        {
+          "id": "competition",
+          "name": "竞争情况",
+          "weight": 10
+        },
+        {
+          "id": "cost_credibility",
+          "name": "成本数据可信度",
+          "weight": 15
+        },
+        {
+          "id": "profit_accuracy",
+          "name": "利润计算准确性",
+          "weight": 15
+        },
+        {
+          "id": "feasibility",
+          "name": "业务可行性",
+          "weight": 15
+        }
+      ]
+    },
+    {
+      "id": "T-DATA",
+      "name": "数据分析",
+      "criteria": [
+        {
+          "id": "source_credibility",
+          "name": "数据来源可信度",
+          "weight": 15
+        },
+        {
+          "id": "completeness",
+          "name": "数据完整性",
+          "weight": 15
+        },
+        {
+          "id": "calculation_accuracy",
+          "name": "计算准确性",
+          "weight": 20
+        },
+        {
+          "id": "logic",
+          "name": "分析逻辑",
+          "weight": 15
+        },
+        {
+          "id": "conclusion_reliability",
+          "name": "结论可靠性",
+          "weight": 20
+        },
+        {
+          "id": "decision_value",
+          "name": "决策价值",
+          "weight": 15
+        }
+      ]
+    },
+    {
+      "id": "T-SOFT",
+      "name": "软件产品",
+      "criteria": [
+        {
+          "id": "functional_correctness",
+          "name": "功能正确性",
+          "weight": 25
+        },
+        {
+          "id": "need_fit",
+          "name": "需求满足程度",
+          "weight": 20
+        },
+        {
+          "id": "usability",
+          "name": "可用性",
+          "weight": 15
+        },
+        {
+          "id": "stability",
+          "name": "稳定性",
+          "weight": 15
+        },
+        {
+          "id": "performance",
+          "name": "性能",
+          "weight": 10
+        },
+        {
+          "id": "actual_effect",
+          "name": "实际使用效果",
+          "weight": 15
+        }
+      ]
+    },
+    {
+      "id": "T-GENERIC",
+      "name": "通用兜底",
+      "criteria": [
+        {
+          "id": "goal_fit",
+          "name": "目标符合度",
+          "weight": 25
+        },
+        {
+          "id": "completeness",
+          "name": "内容/结果完整性",
+          "weight": 20
+        },
+        {
+          "id": "correctness",
+          "name": "正确性",
+          "weight": 25
+        },
+        {
+          "id": "usability",
+          "name": "可用性",
+          "weight": 15
+        },
+        {
+          "id": "risk_compliance",
+          "name": "风险与合规",
+          "weight": 15
+        }
+      ]
+    }
+  ]
+}

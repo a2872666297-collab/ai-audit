@@ -1,0 +1,21 @@
+{
+  "license": "mit",
+  "license_holder": "金科",
+  "license_year": "2026",
+  "out": "dist/ai-audit-opensource",
+  "zip": "dist/ai-audit-opensource.zip",
+  "report": "dist/ai-audit-opensource-report.json",
+  "git_init": true,
+  "git_name": "金科",
+  "git_email": "a2872666297-collab@users.noreply.github.com",
+  "branch": "main",
+  "allow_hits": [
+    "tests/test_agentchecks.py::generic_assignment",
+    "tests/test_agentchecks.py::openai_style_key",
+    "tests/test_auditkit.py::openai_style_key",
+    "tests/test_residual_fixes.py::generic_assignment",
+    "tests/test_residual_fixes.py::openai_style_key",
+    "tests/test_v2_v4.py::openai_style_key",
+    "tests/test_v2_v4.py::private_key_header"
+  ]
+}

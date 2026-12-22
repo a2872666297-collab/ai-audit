@@ -1,0 +1,760 @@
+{
+  "version": "1.1",
+  "name": "AI 工程审计通用 rubric",
+  "levels": {
+    "L0": 0,
+    "L1": 25,
+    "L2": 50,
+    "L3": 75,
+    "L4": 100
+  },
+  "evidence_caps": {
+    "L1": 0,
+    "L2": 1,
+    "L3": 2,
+    "L4": 4
+  },
+  "composite_presets": {
+    "default": {
+      "A": 0.4,
+      "B": 0.45,
+      "C": 0.15,
+      "label": "默认"
+    },
+    "high_risk": {
+      "A": 0.45,
+      "B": 0.4,
+      "C": 0.15,
+      "label": "高风险生产系统"
+    },
+    "light_tool": {
+      "A": 0.35,
+      "B": 0.5,
+      "C": 0.15,
+      "label": "轻量内部工具"
+    }
+  },
+  "coverage_low_threshold": 0.6,
+  "confidence_thresholds": {
+    "high": 0.85,
+    "medium": 0.6
+  },
+  "alert_thresholds": {
+    "low_score": 60,
+    "spread": 30
+  },
+  "proportionality": {
+    "oe": {
+      "light": [
+        1,
+        4
+      ],
+      "medium": [
+        5,
+        9
+      ],
+      "heavy": [
+        10,
+        15
+      ],
+      "cap": 60
+    },
+    "ug": {
+      "light": [
+        1,
+        3
+      ],
+      "medium": [
+        4,
+        6
+      ],
+      "heavy": [
+        7,
+        10
+      ],
+      "cap": 30
+    }
+  },
+  "dimensions": [
+    {
+      "id": "requirements",
+      "name": "需求定义与验收标准",
+      "weight": 10,
+      "items": [
+        {
+          "id": "req-goal",
+          "title": "业务目标与最终使用者已明确，并能被项目文件或用户输入印证",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "req-acceptance",
+          "title": "验收标准可检验、已记录，而非口号式描述",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "req-scope",
+          "title": "范围边界清楚，未来设想未冒充已完成能力",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "req-subprojects",
+          "title": "目标内全部子项目/独立清单均已纳入审计范围并有结论（不是只审主目录）",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "name": "架构设计与模块边界",
+      "weight": 10,
+      "items": [
+        {
+          "id": "arch-entry",
+          "title": "入口与主要执行流程可从代码还原",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "arch-boundaries",
+          "title": "核心模块职责与调用关系清晰，无已证实造成故障的循环或越权依赖",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "arch-doc-reality",
+          "title": "文档描述的架构与实际代码结构基本一致",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "arch-agent-boundary",
+          "title": "Agent 角色、职责边界及失败时行为明确",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "arch-harness",
+          "title": "Harness 对循环、工具调用与终止条件有显式控制",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "arch-multiagent",
+          "title": "Multi-Agent 分工确有必要，且有协作与交接约定（无多 Agent 时为不适用）",
+          "weight": 1,
+          "trigger": [
+            "has_multi_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "arch-prompt-mgmt",
+          "title": "Prompt 有组织管理或版本化",
+          "weight": 1,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "arch-context-budget",
+          "title": "上下文分层、压缩与缓存稳定性有设计（避免上下文膨胀与缓存频繁失效）",
+          "weight": 1,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "arch-cohesion",
+          "title": "核心模块职责单一、内聚性有量化证据（文件规模、职责混杂、扇入扇出、上帝文件），无未说明的严重上帝模块",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "arch-state-coupling",
+          "title": "模块级共享可变状态与隐式时序耦合受控：有隔离/重置测试，或已识别并说明；循环依赖例外已登记",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    },
+    {
+      "id": "data_state",
+      "name": "数据、状态与恢复机制",
+      "weight": 10,
+      "items": [
+        {
+          "id": "data-io",
+          "title": "输入与输出可追溯，记录来源与去向",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "data-persist",
+          "title": "关键状态持久化落盘，不依赖单次进程内存",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "data-recovery",
+          "title": "失败后可重跑或恢复，不产生数据损坏或重复副作用",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "data-agent-state",
+          "title": "State/Memory 有明确结构与清理策略",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "data-checkpoint",
+          "title": "长流程有 Checkpoint/Resume 或等价的断点续跑机制",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "data-idempotency",
+          "title": "关键写操作或外部调用幂等，或有重复保护",
+          "weight": 1,
+          "trigger": [
+            "has_batch_outputs"
+          ],
+          "source": "baseline"
+        },
+        {
+          "id": "data-rag-quality",
+          "title": "知识源质量、更新与引用可追溯",
+          "weight": 2,
+          "trigger": [
+            "has_rag"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "data-crash-recovery",
+          "title": "进程崩溃后可恢复或续跑，不丢失关键状态",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "data-delivery-index",
+          "title": "全部对用户可见的交付物已登记进交付索引/manifest，不存在游离于索引外的产出",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    },
+    {
+      "id": "integration_reliability",
+      "name": "接口集成与运行可靠性",
+      "weight": 12,
+      "items": [
+        {
+          "id": "rel-external",
+          "title": "外部接口或子进程有超时、错误处理与失败兜底",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "rel-validation",
+          "title": "输入与中间结果经校验后再进入下游",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "rel-limits",
+          "title": "限流、额度与边界情形有处理，不因单点失败导致整体失控",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "rel-output-check",
+          "title": "产出交付前经过结果校验（结构、关键字段、数值）",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "rel-tool-perm",
+          "title": "工具调用有权限控制与参数校验",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "rel-bounded-loop",
+          "title": "Agent 循环有步数、时间或费用上限",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "rel-model-route",
+          "title": "模型选择与任务难度匹配，简单任务未滥用强模型",
+          "weight": 1,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "rel-tool-recovery",
+          "title": "工具调用失败有明确的错误恢复或降级策略",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "rel-delivery-verify",
+          "title": "仓库自带的交付验真/一致性命令被实际执行且通过；同轮兄弟交付物（md/html/json）结论与关键计数一致",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    },
+    {
+      "id": "testing_evals",
+      "name": "测试、评测与回归保障",
+      "weight": 15,
+      "items": [
+        {
+          "id": "test-exist",
+          "title": "存在可运行的自动化测试或固定检查脚本",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "test-keypath",
+          "title": "测试覆盖关键业务路径与失败路径",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "test-repro",
+          "title": "测试结果可重复获得并有记录",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "test-regression",
+          "title": "有固定样本或回归检查防止退化",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "test-evals",
+          "title": "对模型输出有评测集或评分标准",
+          "weight": 2,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "test-eval-version",
+          "title": "评测集与阈值有版本管理",
+          "weight": 1,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "test-delivery-gap",
+          "title": "测试覆盖真实交付物一致性与交付验真（不只是单元测试通过），能抓住“测试全绿但交付物出错”",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "test-subprojects",
+          "title": "每个独立子项目的测试/校验命令都被识别，并说明是否执行",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    },
+    {
+      "id": "security_governance",
+      "name": "安全、权限与风险治理",
+      "weight": 12,
+      "items": [
+        {
+          "id": "sec-secrets",
+          "title": "密钥不写在代码与日志中，不随仓库分发",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "sec-least-priv",
+          "title": "账号、接口与文件权限最小化",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "sec-sensitive",
+          "title": "敏感数据处理有保护或脱敏",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "sec-untrusted",
+          "title": "不可信输入进入系统前有隔离或校验",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "sec-injection",
+          "title": "防 Prompt Injection：外部内容不直接成为指令",
+          "weight": 2,
+          "trigger": [
+            "has_untrusted_input"
+          ],
+          "source": "baseline"
+        },
+        {
+          "id": "sec-guardrails",
+          "title": "输出护栏与人工介入/审核点（无 Agent 专项时按项目实际审核点评估）",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "sec-web-perm",
+          "title": "发布或外发操作有权限控制与确认",
+          "weight": 1,
+          "trigger": [
+            "has_web"
+          ],
+          "source": "baseline"
+        },
+        {
+          "id": "sec-history",
+          "title": "密钥扫描覆盖工作区与 git 全历史、依赖漏洞扫描覆盖锁文件；未执行须如实降级，不得只凭 CI 配置给高分",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "sec-egress",
+          "title": "发往第三方模型/外部服务的数据有边界与脱敏说明（外部文本外发风险已评估）",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    },
+    {
+      "id": "observability",
+      "name": "日志、监控与可观测性",
+      "weight": 10,
+      "items": [
+        {
+          "id": "obs-log",
+          "title": "关键步骤有日志且可定位失败",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "obs-error",
+          "title": "错误可见、可查、有记录",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "obs-status",
+          "title": "运行状态可通过日志、报告或指标检查",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "obs-tracing",
+          "title": "有调用链/Tracing 或步骤级耗时记录",
+          "weight": 1,
+          "trigger": [
+            "has_agent"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "obs-usage",
+          "title": "记录模型调用次数与 Token/费用",
+          "weight": 1,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        }
+      ]
+    },
+    {
+      "id": "deployment_ops",
+      "name": "部署、运维与持续运行",
+      "weight": 8,
+      "items": [
+        {
+          "id": "ops-env",
+          "title": "运行环境与依赖清单可复现",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "ops-config",
+          "title": "配置项有说明且不硬编码",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "ops-run",
+          "title": "可重复执行（执行命令明确或有调度配置）",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "ops-recover",
+          "title": "有失败恢复或回滚手段",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    },
+    {
+      "id": "maintainability_docs",
+      "name": "可维护性与文档",
+      "weight": 6,
+      "items": [
+        {
+          "id": "doc-exist",
+          "title": "使用说明存在且与实现一致",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "doc-deps",
+          "title": "依赖清单齐全、版本有约束",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "doc-change",
+          "title": "有变更记录或可追溯历史",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "doc-llm-config",
+          "title": "Prompt 与模型配置可维护、不散落冗余",
+          "weight": 1,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "doc-claims-executed",
+          "title": "文档/README 中声明的验真、自检、常规命令被逐条实际执行或明确标注未执行；文档声明与实测一致",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    },
+    {
+      "id": "resource_efficiency",
+      "name": "Token、API、算力及其他资源效率",
+      "weight": 7,
+      "items": [
+        {
+          "id": "eff-no-redundant",
+          "title": "无已证实的冗余外部调用或模型调用",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "eff-visible-cost",
+          "title": "资源消耗（调用次数、费用、耗时）可观察",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "eff-proportion",
+          "title": "资源消耗与业务规模相称",
+          "weight": 2,
+          "trigger": [],
+          "source": "baseline"
+        },
+        {
+          "id": "eff-context",
+          "title": "上下文控制与缓存复用，避免重复加载",
+          "weight": 1,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "eff-budget",
+          "title": "调用成本有上限或预算控制",
+          "weight": 1,
+          "trigger": [
+            "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "eff-cost-recompute",
+          "title": "报告/清单中的成本、积分、调用次数经复算与来源一致（不是只看它写了数）",
+          "weight": 1,
+          "trigger": [],
+          "source": "baseline"
+        }
+      ]
+    }
+  ],
+  "sources_catalog": {
+    "baseline": {
+      "label": "ai-audit 通用基线（工程实践启发式，非认证标准）",
+      "citation": "docs/架构设计报告.md §2.3"
+    },
+    "agent_practice": {
+      "label": "Agent 系统工程常见实践（启发式）",
+      "citation": "docs/架构设计报告.md §2.3"
+    },
+    "llm_practice": {
+      "label": "LLM 应用工程常见实践（启发式）",
+      "citation": "docs/架构设计报告.md §2.3"
+    },
+    "delivery_practice": {
+      "label": "交付与验收通用实践（启发式）",
+      "citation": "docs/架构设计报告.md §2.4"
+    }
+  },
+  "source_policy": {
+    "note": "所有检查项均带 source 键；P0/P1 发现必须引用至少一条有来源的检查项；来源为工程实践启发式，不代表行业标准或认证。"
+  },
+  "gates": {
+    "completeness_min_coverage": 0.95,
+    "open_critical_grade_cap": "C",
+    "require_complete_for_pass": true,
+    "oe_refutation_required": true,
+    "iteration": {
+      "target_score": 90,
+      "max_rounds": 5,
+      "stability_band": 2,
+      "success_stable_rounds": 2,
+      "stability_transitions": 3
+    },
+    "single_pass": {
+      "note": "v1.1 一次审完硬门槛：缺 deepchecks、证据稀释或必评深水项未评，完整度一律 incomplete，不得称为完整审计通过",
+      "require_deepchecks_file": "deepchecks.json",
+      "max_evidence_reuse_for_L3": 8,
+      "report_keywords": [
+        "内聚",
+        "耦合",
+        "一次审完"
+      ],
+      "mandatory_items": [
+        "req-subprojects",
+        "arch-cohesion",
+        "arch-state-coupling",
+        "data-delivery-index",
+        "rel-delivery-verify",
+        "test-delivery-gap",
+        "test-subprojects",
+        "sec-history",
+        "sec-egress",
+        "doc-claims-executed",
+        "eff-cost-recompute"
+      ]
+    }
+  },
+  "grade_bands": [
+    {
+      "grade": "A",
+      "min": 90
+    },
+    {
+      "grade": "B",
+      "min": 75
+    },
+    {
+      "grade": "C",
+      "min": 60
+    },
+    {
+      "grade": "D",
+      "min": 40
+    },
+    {
+      "grade": "F",
+      "min": 0
+    }
+  ]
+}
