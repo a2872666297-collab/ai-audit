@@ -34,6 +34,7 @@ def _rec(**overrides):
 class SarifTests(unittest.TestCase):
     def test_schema_rules_and_repo_relative_uri(self):
         rec = _rec()
+        rec["files"] = [{"path": "src/changed.py"}, {"path": "../outside.py"}]
         rec["hard_checks"] = {
             "path_violations": ["../outside.py: 非法路径"],
             "scope_violations": ["scripts\\outside.py"],
@@ -65,8 +66,10 @@ class SarifTests(unittest.TestCase):
                             if k not in {"AIAUD011", "AIAUD012"}))
         self.assertEqual(by_id["AIAUD011"][0]["level"], "note")
         self.assertEqual(by_id["AIAUD012"][0]["level"], "note")
-        # 仓库相对、正斜杠的 URI；非法路径不制造假定位
+        # 仓库相对、正斜杠的 URI；每条 result 都必须有 GitHub Code Scanning 要求的 physicalLocation
         for r in run["results"]:
+            phys = [loc["physicalLocation"] for loc in r.get("locations") or [] if loc.get("physicalLocation")]
+            self.assertTrue(phys, f"GitHub 要求每条 result 至少一个 physicalLocation: {r}")
             for loc in r.get("locations") or []:
                 uri = (loc.get("physicalLocation") or {}).get("artifactLocation", {}).get("uri")
                 if uri is not None:
@@ -77,8 +80,17 @@ class SarifTests(unittest.TestCase):
         self.assertEqual(leak["region"]["startLine"], 12)
         scope = by_id["AIAUD002"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
         self.assertEqual(scope, "scripts/outside.py")
-        self.assertNotIn("locations", by_id["AIAUD001"][0])  # 非法路径不伪造仓库相对定位
-        self.assertIn("logicalLocations", by_id["AIAUD005"][0]["locations"][0])
+        # 非法路径本身不伪造定位：AIAUD001 用的是本次改动首个合法文件的评审级锚点，并明确标注
+        anchor = by_id["AIAUD001"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        self.assertEqual(anchor, "src/changed.py")
+        self.assertEqual(by_id["AIAUD001"][0]["properties"]["locationAnchor"], "review-level")
+        self.assertIn("仅用于上传", by_id["AIAUD001"][0]["message"]["text"])
+        all_uris = [loc["physicalLocation"]["artifactLocation"]["uri"]
+                    for r in run["results"] for loc in r.get("locations") or [] if loc.get("physicalLocation")]
+        self.assertNotIn("../outside.py", all_uris, "非法输入路径不能被当作定位 URI")
+        self.assertEqual(by_id["AIAUD005"][0]["properties"]["locationAnchor"], "review-level")
+        self.assertTrue(any("logicalLocations" in loc for loc in by_id["AIAUD005"][0]["locations"]))
+        self.assertEqual(run["properties"]["locationAnchorUri"], "src/changed.py")
         self.assertEqual(run["tool"]["driver"]["rules"][0]["helpUri"].startswith("https://"), True)
 
     def test_pass_has_no_error_and_counts_zero(self):

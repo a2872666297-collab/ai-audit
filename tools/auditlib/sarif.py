@@ -18,6 +18,7 @@ from .change_adjudicate import adjudicate_change_review
 SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
 REPO_URL = "https://github.com/a2872666297-collab/ai-audit"
 DOC_URL = REPO_URL + "/blob/main/" + quote("docs/SARIF与GitHubAction.md")
+DEFAULT_ANCHOR_URI = "README.md"
 
 _RULES = [
     ("AIAUD001", "diff-illegal-path", "改动包含非法/越界路径（..、绝对路径、盘符、反斜杠等）"),
@@ -88,11 +89,52 @@ def _res(rule_id: str, msg: str, uri: str | None = None, line: int | None = None
     return r
 
 
-def build_sarif(rec: dict) -> dict:
+def _anchor_uri(rec: dict, override: str | None = None) -> str:
+    """GitHub Code Scanning 要求每条 result 至少有 physicalLocation（仅 logical 不算）。
+
+    有源码位置的发现各自带真位置；整次评审级发现退回到本次改动的首个合法文件，第 1 行，
+    并在消息里明确标注“仅定位锚点”。没有合法改动路径时用仓库级默认 README.md（可 --anchor-uri 覆盖）。
+    """
+    if override is not None and str(override).strip():
+        uri = _safe_rel_uri(override)
+        if not uri:
+            raise AuditError("--anchor-uri 必须是非空仓库相对 POSIX 路径（不能是绝对路径、盘符或含 ..）")
+        return uri
+    for f in rec.get("files") or []:
+        if isinstance(f, dict):
+            uri = _safe_rel_uri(f.get("path") or "")
+            if uri:
+                return uri
+    return DEFAULT_ANCHOR_URI
+
+
+def _has_physical_location(result: dict) -> bool:
+    for loc in result.get("locations") or []:
+        phys = loc.get("physicalLocation") if isinstance(loc, dict) else None
+        art = phys.get("artifactLocation") if isinstance(phys, dict) else None
+        if isinstance(art, dict) and isinstance(art.get("uri"), str) and art["uri"]:
+            return True
+    return False
+
+
+def _attach_anchor(result: dict, anchor_uri: str) -> None:
+    """给无 physicalLocation 的 result 加一个诚实的定位锚点（不改已有精确定位）。"""
+    if _has_physical_location(result):
+        return
+    phys = {"physicalLocation": {"artifactLocation": {"uri": anchor_uri}, "region": {"startLine": 1}}}
+    result["locations"] = [phys] + list(result.get("locations") or [])
+    result.setdefault("properties", {})["locationAnchor"] = "review-level"
+    msg = result.get("message") or {}
+    if isinstance(msg, dict) and isinstance(msg.get("text"), str):
+        msg["text"] = msg["text"] + f"（该发现无单一源码位置；Code Scanning 定位锚点为 {anchor_uri} 第 1 行，仅用于上传承载告警）"
+
+
+def build_sarif(rec: dict, anchor_uri: str | None = None) -> dict:
     """由一条 change-review 记录生成 SARIF。只读 rec，不修改。"""
     hc = rec.get("hard_checks") or {}
     v = rec.get("verify") or {}
     rv = rec.get("rule_verdict") or {}
+    anchor = _anchor_uri(rec, anchor_uri)
     out: list[dict] = []
 
     for item in hc.get("path_violations") or []:
@@ -136,6 +178,8 @@ def build_sarif(rec: dict) -> dict:
         out.append(_res("AIAUD011", str(w)))
     for clue in v.get("arch_new_issues") or []:
         out.append(_res("AIAUD012", str(clue)))
+    for result in out:
+        _attach_anchor(result, anchor)
 
     used = {r["ruleId"] for r in out}
     rules = [r for r in _rule_defs() if r["id"] in used] if used else _rule_defs()
@@ -145,7 +189,8 @@ def build_sarif(rec: dict) -> dict:
         "automationDetails": {"id": f"ai-audit/{rec.get('slug')}/{rec.get('cr_id')}"},
         "properties": {"ruleStatus": status or None, "verdict": rv.get("verdict"),
                        "basis": rv.get("basis"), "verifiedByTests": rv.get("verified_by_tests"),
-                       "deterministic": True, "semanticOpinionIncluded": False},
+                       "deterministic": True, "semanticOpinionIncluded": False,
+                       "locationAnchorUri": anchor},
         "results": out,
     }
     if not out:
@@ -186,7 +231,7 @@ def cmd_sarif(args) -> int:
         rec = load_review(home, slug, rec["cr_id"])
         adjudicate_change_review(home, slug, rec["cr_id"])
         rec = load_review(home, slug, rec["cr_id"])
-    doc = build_sarif(rec)
+    doc = build_sarif(rec, anchor_uri=getattr(args, "anchor_uri", None))
     out_path = Path(args.out).resolve() if getattr(args, "out", None) else (
         audit_dir(home, slug) / "ai-audit.sarif")
     out_path.parent.mkdir(parents=True, exist_ok=True)

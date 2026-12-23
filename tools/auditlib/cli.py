@@ -180,6 +180,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="输出 SARIF 文件（缺省 audits/<slug>/ai-audit.sarif）")
     p.add_argument("--fail-on", choices=["error", "warning", "none"], default="error",
                    help="出现何种 level 时退出码 1（默认 error；warning=none 仅导出不阻断）")
+    p.add_argument("--anchor-uri", help="无单一源码位置的结果所用的仓库相对定位锚点（默认：本次改动首个合法文件；无则 README.md）")
     p.set_defaults(func=cmd_sarif)
 
     p = sub.add_parser("consistency", help="多份评分结果的一致性检查")

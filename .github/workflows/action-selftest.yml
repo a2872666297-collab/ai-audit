@@ -99,12 +99,14 @@ jobs:
           analysis = None
           for _ in range(30):
               rows = get("/code-scanning/analyses?tool_name=ai-audit&per_page=100")
-              matches = [a for a in rows if a.get("commit_sha") == sha and a.get("category") == "ai-audit"]
+              matches = [a for a in rows if a.get("commit_sha") == sha
+                         and str(a.get("category") or "").split("/")[0] == "ai-audit"]
               if matches:
                   analysis = max(matches, key=lambda a: a.get("id", 0))
                   break
               time.sleep(3)
           assert analysis is not None, "upload-sarif did not produce a code-scanning analysis for this commit"
+          assert not analysis.get("error"), analysis
           assert analysis.get("results_count", 0) >= 1, analysis
           assert analysis.get("rules_count", 0) >= 1, analysis
           print("Code Scanning analysis:", {k: analysis.get(k) for k in (
