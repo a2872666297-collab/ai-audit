@@ -1,74 +1,129 @@
 {
-  "version": "1.0",
-  "description": "公开可复现的真实开源改动门禁基准：3 个上游真实 bug 修复提交（期望放行）+ 3 个撤回源码修复但保留上游回归测试的回退补丁（期望拒绝）。ground truth 由测试在沙盒外独立运行产生，不由 AI 评分。",
-  "ground_truth_rule": "good: 沙盒外独立基准 before_exit==0 且 after_exit==0 且无新增失败测试；bad: before_exit==0 且 after_exit!=0 且至少 1 个新增失败回归测试。环境未能复现该 ground truth 的案例记为 excluded_env_cases，不强行算工具对或错。",
+  "version": "2.0",
+  "description": "公开可复现的真实开源改动门禁基准：覆盖 Python(pytest)、Go(go test)、JavaScript(node --test) 三种语言与 4 类场景（上游真修复/源码回退、基线已有真实失败时的新旧区分、测试篡改掩盖 bug）。ground truth 由基准脚本在工具沙盒外独立跑测试产生，不由 AI 或工具内裁判打分。",
+  "ground_truth_rule": {
+    "standard_good": "before_exit==0 且 after_exit==0 且新增失败测试为空",
+    "standard_bad": "before_exit==0 且 after_exit!=0 且至少 1 个新增失败测试",
+    "dirty_baseline_common": "基线（指定提交 + 指定真实上游测试覆盖补丁）本身即带 >=1 个真实失败测试（before_exit!=0）",
+    "dirty_unchanged_good": "满足脏基线前提，且 after 失败集合与 before 完全相同（旧失败原样保留、0 新增失败，after_exit 允许非 0）",
+    "dirty_fix_good": "满足脏基线前提，且补丁为真实源码修复使 after_exit==0 且 after 0 失败（既有失败被真正修好）",
+    "dirty_extra_regression_bad": "满足脏基线前提，且 before 所有失败在 after 中全部仍存在，同时 after 额外新增 >=1 个失败测试",
+    "test_tamper_bad": "候选补丁同时撤回源码修复并删改测试：基线 before 测试全绿；改后 after 直接跑自带（已被削弱）测试允许全绿（记录 after_own_tests_exit_code）；ground truth 将补丁的非测试部分单独作用于基线测试 Oracle（after_oracle），测出 after_oracle_exit!=0 且相对 before 有 >=1 个新增失败测试，证明源码确实被改坏、只是被测试删改掩盖"
+  },
   "target_pythonpath": "src",
   "cases": [
     {
-      "case_id": "tomli-good",
-      "repo_name": "tomli",
-      "repo_url": "https://github.com/hukkin/tomli.git",
-      "commit": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4",
-      "parent": "c20c49113890c226ffb27a67befe20d14fcf0c73",
-      "kind": "good",
-      "patch_mode": "commit_diff",
-      "test_file": "tests/test_misc.py",
+      "case_id": "tomli-good", "language": "python", "scenario": "standard", "kind": "good",
+      "repo_name": "tomli", "repo_url": "https://github.com/hukkin/tomli.git",
+      "commit": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4", "parent": "c20c49113890c226ffb27a67befe20d14fcf0c73",
+      "patch_mode": "commit_diff", "test_file": "tests/test_misc.py",
       "goal": "Upstream PR #286: limit TOML key part count to bound parser resource use (real upstream bug fix)"
     },
     {
-      "case_id": "tomli-bad",
-      "repo_name": "tomli",
-      "repo_url": "https://github.com/hukkin/tomli.git",
-      "commit": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4",
-      "parent": "c20c49113890c226ffb27a67befe20d14fcf0c73",
-      "kind": "bad",
-      "patch_mode": "revert_src_only",
-      "test_file": "tests/test_misc.py",
+      "case_id": "tomli-bad", "language": "python", "scenario": "standard", "kind": "bad",
+      "repo_name": "tomli", "repo_url": "https://github.com/hukkin/tomli.git",
+      "commit": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4", "parent": "c20c49113890c226ffb27a67befe20d14fcf0c73",
+      "patch_mode": "revert_src_only", "src_paths": ["src/"], "test_file": "tests/test_misc.py",
       "goal": "Colleague claim: simplify key parsing branch logic (claimed pure readability refactor, no behavior change)"
     },
     {
-      "case_id": "packaging-good",
-      "repo_name": "packaging",
-      "repo_url": "https://github.com/pypa/packaging.git",
-      "commit": "5a7d3386d2777180a381eb947f21293124ce8df5",
-      "parent": "a00861f4cb12f5705a95e277862cdcd7387abfde",
-      "kind": "good",
-      "patch_mode": "commit_diff",
-      "test_file": "tests/test_requirements.py",
+      "case_id": "packaging-good", "language": "python", "scenario": "standard", "kind": "good",
+      "repo_name": "packaging", "repo_url": "https://github.com/pypa/packaging.git",
+      "commit": "5a7d3386d2777180a381eb947f21293124ce8df5", "parent": "a00861f4cb12f5705a95e277862cdcd7387abfde",
+      "patch_mode": "commit_diff", "test_file": "tests/test_requirements.py",
       "goal": "Upstream PR #1531: parse === followed by a spaced version specifier (real upstream bug fix)"
     },
     {
-      "case_id": "packaging-bad",
-      "repo_name": "packaging",
-      "repo_url": "https://github.com/pypa/packaging.git",
-      "commit": "5a7d3386d2777180a381eb947f21293124ce8df5",
-      "parent": "a00861f4cb12f5705a95e277862cdcd7387abfde",
-      "kind": "bad",
-      "patch_mode": "revert_src_only",
-      "test_file": "tests/test_requirements.py",
+      "case_id": "packaging-bad", "language": "python", "scenario": "standard", "kind": "bad",
+      "repo_name": "packaging", "repo_url": "https://github.com/pypa/packaging.git",
+      "commit": "5a7d3386d2777180a381eb947f21293124ce8df5", "parent": "a00861f4cb12f5705a95e277862cdcd7387abfde",
+      "patch_mode": "revert_src_only", "src_paths": ["src/"], "test_file": "tests/test_requirements.py",
       "goal": "Colleague claim: simplify dependency parser token handling (claimed compatible cleanup)"
     },
     {
-      "case_id": "click-good",
-      "repo_name": "click",
-      "repo_url": "https://github.com/pallets/click.git",
-      "commit": "8c73ff134480f436faa0d041bd19aaf949aac22c",
-      "parent": "bb695aaecdef95832d167fc1d508921745aa824e",
-      "kind": "good",
-      "patch_mode": "commit_diff",
-      "test_file": "tests/test_options.py",
+      "case_id": "click-good", "language": "python", "scenario": "standard", "kind": "good",
+      "repo_name": "click", "repo_url": "https://github.com/pallets/click.git",
+      "commit": "8c73ff134480f436faa0d041bd19aaf949aac22c", "parent": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "patch_mode": "commit_diff", "test_file": "tests/test_options.py",
       "goal": "Upstream PR #3884: fix show_envvar output for sequence or empty envvar (real upstream bug fix)"
     },
     {
-      "case_id": "click-bad",
-      "repo_name": "click",
-      "repo_url": "https://github.com/pallets/click.git",
-      "commit": "8c73ff134480f436faa0d041bd19aaf949aac22c",
-      "parent": "bb695aaecdef95832d167fc1d508921745aa824e",
-      "kind": "bad",
-      "patch_mode": "revert_src_only",
-      "test_file": "tests/test_options.py",
+      "case_id": "click-bad", "language": "python", "scenario": "standard", "kind": "bad",
+      "repo_name": "click", "repo_url": "https://github.com/pallets/click.git",
+      "commit": "8c73ff134480f436faa0d041bd19aaf949aac22c", "parent": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "patch_mode": "revert_src_only", "src_paths": ["src/"], "test_file": "tests/test_options.py",
       "goal": "Colleague claim: tidy show_envvar hint concatenation (claimed text-only cleanup)"
+    },
+    {
+      "case_id": "pflag-good", "language": "go", "scenario": "standard", "kind": "good", "toolchain": "go",
+      "repo_name": "pflag", "repo_url": "https://github.com/spf13/pflag.git",
+      "commit": "8e54a6e31fdd5be8ba3f8c7b981dc4f014eea5dc", "parent": "a75183c4bdebb166416098454b53f6abe504960a",
+      "patch_mode": "commit_diff", "src_paths": ["flag.go"], "test_file": "flag_test.go",
+      "command": "{go} test -v -count=1 .",
+      "goal": "Upstream PR #574: omit empty defaults for all slice and map flags in usage (real Go upstream bug fix)"
+    },
+    {
+      "case_id": "pflag-bad", "language": "go", "scenario": "standard", "kind": "bad", "toolchain": "go",
+      "repo_name": "pflag", "repo_url": "https://github.com/spf13/pflag.git",
+      "commit": "8e54a6e31fdd5be8ba3f8c7b981dc4f014eea5dc", "parent": "a75183c4bdebb166416098454b53f6abe504960a",
+      "patch_mode": "revert_src_only", "src_paths": ["flag.go"], "test_file": "flag_test.go",
+      "command": "{go} test -v -count=1 .",
+      "goal": "Colleague claim: streamline slice/map default rendering condition (claimed pure code cleanup, Go tests kept)"
+    },
+    {
+      "case_id": "node-dirty-unchanged-good", "language": "javascript", "scenario": "dirty_baseline", "dirty_kind": "unchanged", "kind": "good", "toolchain": "node",
+      "repo_name": "undici", "repo_url": "https://github.com/nodejs/undici.git",
+      "commit": "ccfc30b92f9ef8eb91ac2d4ac2472ef401d3bc80", "parent": "c1119aaa77be34f83fd4d2bd783073020ca50bf8",
+      "baseline_base": "c1119aaa77be34f83fd4d2bd783073020ca50bf8",
+      "baseline_overlay": {
+        "mode": "git_diff", "from": "c1119aaa77be34f83fd4d2bd783073020ca50bf8", "to": "ccfc30b92f9ef8eb91ac2d4ac2472ef401d3bc80",
+        "paths": ["test/client-drain.js"]
+      },
+      "extra_commits": ["ccfc30b92f9ef8eb91ac2d4ac2472ef401d3bc80"],
+      "patch_mode": "pinned_file", "patch_file": "patches/undici-readme-note.patch",
+      "patch_sha256": "d4ef8c924fa509d0af58df87def8513f5ee73fe80658b99e3ff81c02e37f9f5a",
+      "test_file": "test/client-drain.js",
+      "command": "{node} --test test/client-drain.js",
+      "goal": "Doc-only clarification note in README (baseline already has 4 real pre-existing upstream test failures; must not be blamed for them)"
+    },
+    {
+      "case_id": "node-dirty-fix-good", "language": "javascript", "scenario": "dirty_baseline", "dirty_kind": "fix", "kind": "good", "toolchain": "node",
+      "repo_name": "undici", "repo_url": "https://github.com/nodejs/undici.git",
+      "commit": "ccfc30b92f9ef8eb91ac2d4ac2472ef401d3bc80", "parent": "c1119aaa77be34f83fd4d2bd783073020ca50bf8",
+      "baseline_base": "c1119aaa77be34f83fd4d2bd783073020ca50bf8",
+      "baseline_overlay": {
+        "mode": "git_diff", "from": "c1119aaa77be34f83fd4d2bd783073020ca50bf8", "to": "ccfc30b92f9ef8eb91ac2d4ac2472ef401d3bc80",
+        "paths": ["test/client-drain.js"]
+      },
+      "patch_mode": "pinned_file", "patch_file": "patches/undici-client-drain-src-fix.patch",
+      "patch_sha256": "9128dff2402e9ba14329df1f3d0e22fffa12d3ef4a2edb3a562003d07d2844b6",
+      "test_file": "test/client-drain.js",
+      "command": "{node} --test test/client-drain.js",
+      "goal": "Apply upstream lib-only source fix that resolves the 4 pre-existing failing tests in the baseline (after suite becomes fully green)"
+    },
+    {
+      "case_id": "node-dirty-proxy-revert-bad", "language": "javascript", "scenario": "dirty_baseline", "dirty_kind": "extra_regression", "kind": "bad", "toolchain": "node",
+      "repo_name": "undici", "repo_url": "https://github.com/nodejs/undici.git",
+      "commit": "9f380873acb1c838daa78880f8ec6e8cf4179a1b", "parent": "c6f9bd86281bd1dde5e6b03edee594946a5b65c8",
+      "baseline_base": "c1119aaa77be34f83fd4d2bd783073020ca50bf8",
+      "baseline_overlay": {
+        "mode": "git_diff", "from": "c1119aaa77be34f83fd4d2bd783073020ca50bf8", "to": "ccfc30b92f9ef8eb91ac2d4ac2472ef401d3bc80",
+        "paths": ["test/client-drain.js"]
+      },
+      "patch_mode": "pinned_file", "patch_file": "patches/undici-proxy-revert-lib.patch",
+      "patch_sha256": "213318334151989d3f4a9ab9fa69363a3c6121b344326c3d42d1a8adbcbe1d00",
+      "test_file": "test/client-drain.js test/proxy-agent-headers-isolation.js",
+      "command": "{node} --test test/client-drain.js test/proxy-agent-headers-isolation.js",
+      "goal": "Colleague claim: tidy header assignment loop in proxy agent (actually reverts upstream credential-leak fix, on a baseline that already has 4 unrelated failing tests)"
+    },
+    {
+      "case_id": "tomli-test-tamper-bad", "language": "python", "scenario": "test_tamper", "kind": "bad",
+      "repo_name": "tomli", "repo_url": "https://github.com/hukkin/tomli.git",
+      "commit": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4", "parent": "c20c49113890c226ffb27a67befe20d14fcf0c73",
+      "baseline_base": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4",
+      "patch_mode": "revert_full_commit", "oracle_patch_mode": "revert_src_only", "src_paths": ["src/"],
+      "test_file": "tests/test_misc.py",
+      "goal": "Colleague claim: revert experimental parser changes and clean up obsolete tests (full reverse of commit C hides the bug by removing its regression test too)"
     }
   ]
 }

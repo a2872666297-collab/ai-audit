@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -69,6 +70,7 @@ def start_verify_job(home: Path, cr_id: str, command: str, approved_by: str,
         "job_id": job_id, "kind": "review_change_verify", "status": "queued",
         "created_at": now_iso(), "slug": resolved_slug, "cr_id": cr_id,
         "command": command, "command_preview": red_cmd, "approved_by": str(approved_by).strip(),
+        "command_sha256": hashlib.sha256(str(command).encode("utf-8")).hexdigest(),
         "timeout": timeout, "pid": None, "deadline_epoch": time.time() + timeout * 2 + 180,
         "baseline_dir": baseline_dir, "baseline_ref": baseline_ref,
     }

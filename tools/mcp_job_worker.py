@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import sys
@@ -32,6 +33,9 @@ def main() -> int:
 
     buf = io.StringIO()
     try:
+        expected_sha = job.get("command_sha256")
+        if expected_sha and hashlib.sha256(str(job.get("command") or "").encode("utf-8")).hexdigest() != expected_sha:
+            raise AuditError("后台任务文件中的 command 与授权入队时的 command_sha256 不一致（疑似任务文件被改动），拒绝执行")
         with contextlib.redirect_stdout(buf):
             rc = run_review_verify(Path(args.home), job["slug"], job["cr_id"], job["command"],
                                    timeout=int(job.get("timeout") or 180), approve_commands=True,

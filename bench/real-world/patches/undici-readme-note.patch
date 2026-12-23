@@ -1,0 +1,10 @@
+--- a/README.md
++++ b/README.md
+@@ -4,6 +4,7 @@
+ 
+ An HTTP/1.1 client, written from scratch for Node.js.
+ 
++<!-- Benchmark non-behavior documentation marker (no code or test change). -->
+ > Undici means eleven in Italian. 1.1 -> 11 -> Eleven -> Undici.
+ It is also a Stranger Things reference.
+ 

@@ -59,8 +59,8 @@ def parse_test_output(text: str, exit_code: int | None = None) -> dict:
     elif re.search(r"(?m)^OK\b", text):
         ut_fail = 0
 
-    # Jest / Vitest: FAIL path、● suite › test、Tests: X failed
-    jest_ids = {m.group(1).strip() for m in re.finditer(r"(?m)^FAIL\s+([^\s\r\n]+)", text)}
+    # Jest / Vitest: FAIL path（空格分隔；Go 的 FAIL\tpkg 用制表符，避免被 Jest 正则误吞进测试用例 ID）
+    jest_ids = {m.group(1).strip() for m in re.finditer(r"(?m)^FAIL[ ]+([^\s\r\n]+)", text)}
     jest_bullets = {m.group(1).strip() for m in re.finditer(r"(?m)^\s*●\s+(.+)$", text)
                     if not m.group(1).strip().startswith(("Console", "Test suite failed", "Your test suite must"))}
     if jest_ids or re.search(r"(?m)^Tests:\s+.*passed", text) or jest_bullets:
@@ -78,10 +78,16 @@ def parse_test_output(text: str, exit_code: int | None = None) -> dict:
         formats.append("node:test")
         ids |= node_ids
 
-    # Go test: --- FAIL: TestX/sub 或 FAIL\tpkg
+    # Go test: --- FAIL: TestX/sub 为用例级失败；FAIL\tpkg\t0.12s / FAIL\tpkg [build failed] 为包级失败（单独入 failed_packages，不污染用例 ID 与用例失败数）
     go_ids = {m.group(1).strip() for m in re.finditer(r"(?m)^\s*--- FAIL:\s+(\S+)", text)}
-    go_pkg_fail = {m.group(1).strip() for m in re.finditer(r"(?m)^FAIL\s+(\S+)\s*$", text)}
-    if go_ids or go_pkg_fail:
+    go_pkgs: set[str] = set()
+    for m in re.finditer(r"(?m)^FAIL\t([^\t\r\n]+)([^\r\n]*)$", text):
+        pkg = m.group(1).strip()
+        bm = re.search(r"\[([^\]]*(?:failed|error)[^\]]*)\]", m.group(2), re.I)
+        tag = f" [{bm.group(1)}]" if bm else ""
+        if pkg:
+            go_pkgs.add(f"{pkg}{tag}")
+    if go_ids or go_pkgs:
         formats.append("go test")
         ids |= go_ids
 
@@ -134,8 +140,11 @@ def parse_test_output(text: str, exit_code: int | None = None) -> dict:
     if pass_m:
         passed_vals.append(sum(int(m.group(1)) for m in pass_m))
 
+    if not ids and go_pkgs and exit_code not in (0, None):
+        fail_count = max(fail_count or 0, len(go_pkgs))
     return {
         "failed_ids": ids,
+        "failed_packages": go_pkgs,
         "fail_count": fail_count,
         "passed_count": max(passed_vals) if passed_vals else None,
         "formats": formats,
@@ -235,5 +244,6 @@ def combine_step_result(text: str, exit_code: int | None, root: Path, before_fp:
         formats.append("exit-code-only")
     if ids:
         fail_count = max(fail_count or 0, len(ids))
-    return {"failed_ids": ids, "fail_count": fail_count, "passed_count": t["passed_count"], "formats": formats,
+    return {"failed_ids": ids, "failed_packages": set(t.get("failed_packages") or set()),
+            "fail_count": fail_count, "passed_count": t["passed_count"], "formats": formats,
             "junit_files": j["files"], "junit_total": j["total"]}

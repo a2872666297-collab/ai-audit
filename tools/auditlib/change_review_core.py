@@ -123,10 +123,12 @@ def _deterministic_checks(parsed: dict, allowed_paths: list[str] | None) -> tupl
     no_test_change = bool(code_files and not test_files)
     large_change_set = parsed.get("files_count", 0) > 20 or (parsed.get("lines_added", 0) + parsed.get("lines_removed", 0)) > 1500
 
+    test_tampering = _test_tampering_cues(files)
     hard_checks = {
         "path_violations": path_violations,
         "scope_violations": scope_violations,
         "secret_leaks": secret_leaks, "secret_leak_count": secret_total,
+        "test_tampering": test_tampering,
     }
     hard_blockers: list[str] = []
     if path_violations:
@@ -139,10 +141,44 @@ def _deterministic_checks(parsed: dict, allowed_paths: list[str] | None) -> tupl
     cues = {
         "no_test_change": no_test_change, "code_files_changed_count": len(code_files),
         "test_files_changed_count": len(test_files), "large_change_set": large_change_set,
+        "test_tampering_count": test_tampering["count"],
         "dependency_changes": dep_changes,
         "binary_changes_count": sum(1 for f in files if f.get("is_binary")),
     }
     return hard_checks, hard_blockers, cues
+
+
+_ASSERT_LINE_RE = re.compile(
+    r"^\s*(?:assert(?:\s|\()|self\.assert\w*|expect\s*\(|assert\.\w+\s*\(|require\.\w+\s*\(|"
+    r"t\.(?:Error|Errorf|Fatal|Fatalf)\s*\(|assert(?:Equals|True|False|NotEquals|Null|NotNull|Throws)\w*\s*\(|"
+    r"Assertions\.\w+\s*\(|assert(?:_eq|_ne)?!)",
+    re.I,
+)
+_TEST_DEF_LINE_RE = re.compile(r"^\s*(?:def\s+test_|func\s+Test|(?:async\s+)?(?:test|it|describe)\s*\(|@Test\b|#\[test\])", re.I)
+
+
+def _test_tampering_cues(files: list[dict]) -> dict:
+    """识别删测试文件或净减少测试定义/断言的补丁（防“改坏源码同时阉割测试让沙盒全绿”）。仅净减少才计，等量改写不误伤。"""
+    deleted: list[str] = []
+    weakened: list[dict] = []
+    for f in files or []:
+        rel = f.get("path") or ""
+        if f.get("is_binary") or not is_test_path(rel):
+            continue
+        if f.get("is_deleted"):
+            deleted.append(rel)
+            continue
+        adds = f.get("added_lines") or []
+        rems = f.get("removed_lines") or []
+        a_t = sum(1 for x in adds if _TEST_DEF_LINE_RE.match(x.get("text") or ""))
+        r_t = sum(1 for x in rems if _TEST_DEF_LINE_RE.match(x.get("text") or ""))
+        a_a = sum(1 for x in adds if _ASSERT_LINE_RE.match(x.get("text") or ""))
+        r_a = sum(1 for x in rems if _ASSERT_LINE_RE.match(x.get("text") or ""))
+        if r_t > a_t:
+            weakened.append({"path": rel, "kind": "fewer_tests", "removed_tests": r_t, "added_tests": a_t})
+        elif r_a > a_a:
+            weakened.append({"path": rel, "kind": "fewer_assertions", "removed_asserts": r_a, "added_asserts": a_a})
+    return {"deleted_test_files": deleted, "weakened_test_files": weakened, "count": len(deleted) + len(weakened)}
 
 
 def collect_change_review(home: Path, target_arg: str | None = None, slug_arg: str | None = None,
@@ -256,7 +292,7 @@ def compact_review_summary(rec: dict) -> dict:
         out["verify"] = {
             "verify_passed": v.get("verify_passed"), "regression_free": v.get("regression_free"),
             "before_exit_code": v.get("before_exit_code"), "after_exit_code": v.get("after_exit_code"),
-            "regressions": v.get("regressions"), "arch_hard_issues": v.get("arch_hard_issues"),
+            "regressions": v.get("regressions"), "package_regressions": v.get("package_regressions"), "arch_hard_issues": v.get("arch_hard_issues"),
             "arch_new_issues": v.get("arch_new_issues"), "patch_error": v.get("patch_error"),
             "note": v.get("note"),
         }
@@ -265,8 +301,16 @@ def compact_review_summary(rec: dict) -> dict:
     return out
 
 
-def hard_blockers_for_approve(rec: dict) -> list[str]:
+def hard_blockers_for_approve(rec: dict, allow_test_tampering: bool = False) -> list[str]:
     blockers = list(rec.get("hard_blockers") or [])
+    tt = (rec.get("hard_checks") or {}).get("test_tampering") or {}
+    if tt.get("count") and not allow_test_tampering:
+        hint = "（若为合理删除过时测试/调整断言，须在 finalize 的 assessment.test_changes_justification 写明理由并留痕于报告）"
+        if tt.get("deleted_test_files"):
+            blockers.append(f"补丁删除了 {len(tt['deleted_test_files'])} 个测试文件: {', '.join(tt['deleted_test_files'][:5])} {hint}")
+        if tt.get("weakened_test_files"):
+            names = [w["path"] for w in tt.get("weakened_test_files") or []]
+            blockers.append(f"补丁净减少了测试用例定义或断言（{len(names)} 个测试文件）: {', '.join(names[:5])} {hint}")
     v = rec.get("verify") or {}
     if v:
         if v.get("target_unchanged") is False:
@@ -274,6 +318,9 @@ def hard_blockers_for_approve(rec: dict) -> list[str]:
         regs = v.get("regressions") or []
         if regs:
             blockers.append(f"沙盒新增失败测试（回归）{len(regs)} 项: {', '.join(regs[:5])}")
+        pkg_regs = v.get("package_regressions") or []
+        if pkg_regs:
+            blockers.append(f"沙盒新增失败包/构建失败 {len(pkg_regs)} 项: {', '.join(pkg_regs[:5])}")
         if v.get("patch_error"):
             blockers.append(f"补丁无法在干净副本应用: {str(v['patch_error'])[:120]}")
         if v.get("command_status") in {"timeout", "error"} or v.get("before_status") in {"timeout", "error"}:

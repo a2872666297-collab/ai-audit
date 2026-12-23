@@ -67,7 +67,8 @@ def finalize_change_review(home: Path, slug: str, cr_id: str, verdict_raw: str,
                               "evidence": ev, "refutation": str(f.get("refutation") or "")})
 
     p01 = [f for f in norm_findings if f["priority"] in {"P0", "P1"}]
-    blockers = hard_blockers_for_approve(rec)
+    tt_justification = str(assessment.get("test_changes_justification") or "").strip()
+    blockers = hard_blockers_for_approve(rec, allow_test_tampering=bool(tt_justification))
     if verdict == "approve":
         if blockers:
             errors.append("存在硬门禁未决问题，不得判 approve（请改判 revise/reject，或解决问题后重新验证）: " + "；".join(blockers[:4]))
@@ -96,6 +97,7 @@ def finalize_change_review(home: Path, slug: str, cr_id: str, verdict_raw: str,
         "basis": basis, "verified_by_tests": verified_by_tests,
         "notes": notes, "findings": norm_findings,
         "minimal_change_opinion": str(assessment.get("minimal_change_opinion") or ""),
+        "test_changes_justification": tt_justification,
         "simpler_alternative": str(assessment.get("simpler_alternative") or ""),
         "recommendation": str(assessment.get("recommendation") or ""),
         "hard_blockers_at_finalize": blockers,
@@ -139,6 +141,8 @@ def render_markdown(rec: dict) -> str:
             "",
             fin["notes"], "",
         ]
+        if fin.get("test_changes_justification"):
+            lines.insert(len(lines) - 1, f"- **测试删改豁免理由（test_changes_justification）**：{fin['test_changes_justification']}")
     else:
         lines += ["## 1. 最终判定", "", "尚未 finalize（仅完成确定性检查/沙盒验证；如需语义判定请运行 review-change finalize）。", ""]
 
@@ -158,7 +162,10 @@ def render_markdown(rec: dict) -> str:
     lines.append(f"- 路径非法/穿越：{len(hc.get('path_violations') or [])} 处")
     lines.append(f"- 超出声明允许路径范围：{len(hc.get('scope_violations') or [])} 个文件")
     lines.append(f"- 新增行疑似密钥：{hc.get('secret_leak_count', 0)} 处")
-    blockers_now = hard_blockers_for_approve(rec)
+    tt_count = (hc.get("test_tampering") or {}).get("count", 0)
+    fin_tt = (rec.get("final") or {}).get("test_changes_justification") or ""
+    lines.append(f"- 删除测试文件/净减少测试断言检测：{tt_count} 个文件命中" + ("（裁判已写明豁免理由并留痕，见第 1 节）" if (tt_count and fin_tt) else ""))
+    blockers_now = hard_blockers_for_approve(rec, allow_test_tampering=bool(fin_tt))
     lines.append(f"- **当前影响 approve 的硬阻断项**：{('；'.join(blockers_now)) if blockers_now else '无'}")
     cues = rec.get("cues") or {}
     cue_msgs = []
@@ -180,6 +187,8 @@ def render_markdown(rec: dict) -> str:
         lines.append(f"- 命令：`{' '.join(v.get('command') or [])}`（确认人：{((v.get('command_approval') or {}).get('approved_by'))}）")
         lines.append(f"- before 退出码：`{v.get('before_exit_code')}` ｜ after 退出码：`{v.get('after_exit_code')}`（{v.get('command_status')}）")
         lines.append(f"- 新增失败测试（回归）：{', '.join(v.get('regressions') or []) or '无'}")
+        if v.get("package_regressions"):
+            lines.append(f"- 新增失败包/构建失败（package_regressions）：{', '.join(v['package_regressions'])}")
         lines.append(f"- 修复的原有失败测试：{', '.join(v.get('fixed') or []) or '无'}")
         if v.get("patch_error"):
             lines.append(f"- 补丁应用失败原因（patch_error）：{v.get('patch_error')}")

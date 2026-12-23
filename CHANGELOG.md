@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v1.11.0 — 2026-12-23
+
+本轮吸收第二轮独立第三方评审（7.5/10）中经核实属实的问题，并按本项目自身判断补强改动门禁与公开真实基准（不盲目扩张功能、不引入易抖动的硬指标）：
+
+- **Go 包级失败解析与格式串扰修复**：`FAIL\t<pkg>\t0.12s` 与 `FAIL\t<pkg> [build failed]` 归入独立的 `failed_packages`（区分普通包失败与编译/初始化失败，不污染测试用例 `failed_ids` 与用例 `fail_count`）；Jest/Vitest 的 `FAIL` 行只认空格分隔，不再把 Go 的包行误吞成 JS 测试文件 ID。沙盒把新增包级失败单独列入 `package_regressions` 字段与 `approve` 硬阻断并写入报告（不混入用例 `regressions` 虚增用例计数），同时落盘 `before/after_failed_packages`。
+- **基线已有失败时的回归判定盲区修复**：① 旧逻辑只在「两边都没解析出失败 ID」时检查失败数上涨，现改为无条件检查 `after_fail_count > before_fail_count`；② `after` 沙盒命令超时或执行异常（`status` 非 `passed/failed`）时，`regression_free` 一律判 `False` 并给出 `<summary>` 原因，杜绝「基线本来就失败、改后跑崩了却报无回归」。
+- **测试删改削弱硬门禁（防“改坏源码+删改测试”骗过沙盒）**：`collect` 静态识别「删除测试文件」与「净减少测试用例定义或断言」（等量改写断言、只新增测试不算削弱）；命中时默认硬拦截 `approve`。如确属合理移除过时测试，裁判须在 `finalize` 的 `assessment.test_changes_justification` 写明非空理由，理由会写入 JSON 与 Markdown 报告公开留痕。
+- **非阻断性能提示与授权留痕**：`verify` 在 `after` 墙钟耗时超 `before` 2 倍且增量 >2s（基线 ≥1s）时给出 `verify_warnings` 提示——**仅作提示不作硬门禁**（避免共享 CI 负载抖动导致误拒）。沙盒 `command_approval` 与 MCP 后台任务均记录原始命令字符串的 `command_sha256`；后台 worker 启动前校验任务文件内 `command` 与入队摘要一致，不一致拒绝执行（`approved_by` 仍是声明式记录，不冒充密码学身份认证）。
+- **公开真实基准扩展（`bench/real-world/`）**：在原有 3 个 Python 案例对基础上，新增非 Python 语言（纯 Go `spf13/pflag` 经 `go test`、零运行时依赖的 `nodejs/undici` 经 `node --test` 原生测试文件，无需 `npm install`）、「基线已含真实上游失败测试时区分新旧回归」好/坏样本对，以及「撤回源码修复并同时删改回归测试」的测试篡改坏样本（ground truth 在沙盒外通过还原被删测试到 `after` 树实跑失败来独立证明源码确实改坏）。
+
 ## v1.10.0 — 2026-12-23
 
 本轮针对公开版自评暴露的两类问题做工程闭环优化：**自评短板**（本地无 Git 与备份堆叠、版本元数据/历史档案校验/自审分数滞后、规则文档贴近 30,000 上限、测试慢与两步审批繁琐）与**跨环境能力未充分验证**（非 Python 测试识别与非 git 基线局限、真实第三方 MCP 宿主挂载与长跑压测）。

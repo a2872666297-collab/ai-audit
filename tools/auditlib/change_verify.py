@@ -281,20 +281,29 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
 
     regressions: list[str] = []
     fixed: list[str] = []
+    package_regressions: list[str] = []
     regression_free = False
     ran_after = a_step is not None
     b_ids, b_cnt = (b_res or {}).get("failed_ids", set()), (b_res or {}).get("fail_count")
     a_ids, a_cnt = (a_res or {}).get("failed_ids", set()), (a_res or {}).get("fail_count")
+    b_pkgs = (b_res or {}).get("failed_packages") or set()
+    a_pkgs = (a_res or {}).get("failed_packages") or set()
     if b_step and a_step:
-        if b_ids or a_ids:
-            regressions = sorted(a_ids - b_ids)
-            fixed = sorted(b_ids - a_ids)
-            regression_free = not regressions and not (b_step["exit_code"] == 0 and a_step["exit_code"] != 0)
-        else:
-            cnt_worse = b_cnt is not None and a_cnt is not None and a_cnt > b_cnt
-            regression_free = not (b_step["exit_code"] == 0 and a_step["exit_code"] != 0) and not cnt_worse
-            if not regression_free:
-                regressions = [f"<summary> after 未通过（exit={a_step['exit_code']}，failed={a_cnt}），before（exit={b_step['exit_code']}，failed={b_cnt}）"]
+        regressions = sorted(a_ids - b_ids)
+        fixed = sorted(b_ids - a_ids)
+        package_regressions = sorted(a_pkgs - b_pkgs)  # 包级/编译失败独立字段与硬门禁，不混入用例 regressions 虚增用例数
+        # 即使基线已有失败用例 ID，也必须检查失败总数上涨与 after 超时/崩溃，防止把基线非零退出当成免死金牌
+        cnt_worse = b_cnt is not None and a_cnt is not None and a_cnt > b_cnt
+        # after 非零退出却解析不到任何失败用例 ID/包失败/失败计数（如段错误 139、套件启动即崩），同样属于无法证明无回归
+        after_unparsed_fail = (a_step.get("exit_code") not in (0, None) and a_cnt is None
+                               and not a_ids and not a_pkgs)
+        after_abnormal = a_step.get("status") not in ("passed", "failed") or after_unparsed_fail
+        regression_free = (not regressions and not package_regressions and not cnt_worse and not after_abnormal
+                           and not (b_step["exit_code"] == 0 and a_step["exit_code"] != 0))
+        if not regression_free and not regressions and not package_regressions:
+            why = (f"测试命令异常退出或超时且无法建立完整失败基线（after status={a_step.get('status')}，exit={a_step.get('exit_code')}）"
+                   if after_abnormal else f"after 失败数多于基线（before failed={b_cnt}，after failed={a_cnt}）")
+            regressions = [f"<summary> {why}"]
 
     arch_new_issues: list[str] = []
     arch_hard_issues: list[str] = []
@@ -322,23 +331,31 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
 
     clean_b = {k: v for k, v in (b_step or {}).items() if not k.startswith("_")}
     clean_a = {k: v for k, v in (a_step or {}).items() if not k.startswith("_")}
+    b_ms, a_ms = clean_b.get("duration_ms") or 0, clean_a.get("duration_ms") or 0
+    if b_ms >= 1000 and a_ms >= b_ms * 2 and (a_ms - b_ms) >= 2000:
+        verify_warnings.append(
+            f"非阻断性能提示：after 测试耗时 {round(a_ms / 1000, 2)}s 明显高于 before {round(b_ms / 1000, 2)}s"
+            "（>2 倍且增量 >2s）；墙钟受负载噪声影响仅作参考、不作硬门禁，建议人工排查性能退化")
+    cmd_sha = hashlib.sha256(str(command).encode("utf-8")).hexdigest()
     formats_seen = sorted(set(((b_res or {}).get("formats") or []) + ((a_res or {}).get("formats") or [])))
     vdoc = {
         "ran": True, "ran_after": ran_after, "started_at": started_at, "finished_at": now_iso(),
         "duration_ms": int((time.time() - t0) * 1000),
         "test_wall_sec": round(((clean_b.get("duration_ms") or 0) + (clean_a.get("duration_ms") or 0)) / 1000.0, 2),
-        "command": argv, "command_status": command_status, "command_approval": {"approved_by": str(approved_by).strip(), "approved_at": started_at},
+        "command": argv, "command_status": command_status,
+        "command_approval": {"approved_by": str(approved_by).strip(), "approved_at": started_at, "command_sha256": cmd_sha},
         "model_channel": model_channel or "unspecified",
         "before_step": clean_b, "after_step": clean_a,
         "before_exit_code": before_exit, "after_exit_code": after_exit,
         "before_failed_ids": sorted(b_ids)[:50], "after_failed_ids": sorted(a_ids)[:50],
+        "before_failed_packages": sorted(b_pkgs)[:50], "after_failed_packages": sorted(a_pkgs)[:50],
         "before_fail_count": b_cnt, "after_fail_count": a_cnt,
         "test_result_formats": formats_seen,
         "before_junit_files": (b_res or {}).get("junit_files", []), "after_junit_files": (a_res or {}).get("junit_files", []),
         "baseline_source": baseline_kind, "baseline_info": baseline_info,
         "patch_applied": patch_error is None, "patch_error": patch_error, "apply_info": apply_info,
         "verify_warnings": verify_warnings,
-        "regressions": regressions, "fixed": fixed, "regression_free": regression_free,
+        "regressions": regressions, "fixed": fixed, "package_regressions": package_regressions, "regression_free": regression_free,
         "arch_before": {k: v for k, v in (arch_before or {}).items() if k != "cycle_samples"},
         "arch_after": {k: v for k, v in (arch_after or {}).items() if k != "cycle_samples"},
         "arch_new_issues": arch_new_issues, "arch_hard_issues": arch_hard_issues,
@@ -354,7 +371,7 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
     print(json.dumps({
         "cr_id": cr_id, "slug": slug, "verify_passed": verify_passed, "regression_free": regression_free,
         "ran_after": ran_after, "before_exit_code": before_exit, "after_exit_code": after_exit,
-        "regressions": regressions, "fixed": fixed, "arch_hard_issues": arch_hard_issues, "arch_new_issues": arch_new_issues,
+        "regressions": regressions, "package_regressions": package_regressions, "fixed": fixed, "arch_hard_issues": arch_hard_issues, "arch_new_issues": arch_new_issues,
         "patch_error": patch_error, "target_unchanged": target_unchanged, "sandbox_deleted": sandbox_deleted,
         "test_wall_sec": vdoc["test_wall_sec"], "test_result_formats": formats_seen,
         "baseline_source": baseline_kind, "verify_warnings": verify_warnings, "note": vdoc["note"],
