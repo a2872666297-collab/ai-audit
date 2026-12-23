@@ -1,0 +1,17 @@
+{
+  "terms": [
+    {
+      "term": "Regression Testing",
+      "depth": "deep",
+      "note": "用改前/改后同一组测试确认没有新增回归；下载整理器样板用 4 个 unittest 验证预览、归档与冲突保护。"
+    },
+    {
+      "term": "Human-in-the-Loop",
+      "depth": "brief",
+      "note": "默认只预览，只有用户显式加 --apply 才移动真实文件。"
+    }
+  ],
+  "weak_points": [
+    "需要巩固：把“预览不移动文件”和“--apply 后才移动”分别写成测试来验证"
+  ]
+}

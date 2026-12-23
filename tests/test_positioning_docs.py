@@ -16,6 +16,8 @@ class FourLoopPositioningTests(unittest.TestCase):
         self.assertIn("不是 AI 安全审计", text)
         self.assertLess(text.index("## 四条主闭环"), text.index("## 证据底座"), "门禁只能作底座，不能排在主线前")
         self.assertTrue((HOME / "docs" / "案例-下载目录整理器.md").is_file())
+        self.assertTrue((HOME / "docs" / "四条主闭环复验.md").is_file())
+        self.assertIn("docs/四条主闭环复验.md", text)
         for rel in (
             "examples/minimal-engineering/downloads-organizer/before/organize.py",
             "examples/minimal-engineering/downloads-organizer/after/organize_downloads.py",
