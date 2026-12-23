@@ -3,6 +3,7 @@
 ## v1.12.1 — 2026-12-24
 
 - **修复 v1.12.0 语义 finalize 门禁误伤 dirty-baseline 合法放行**：v1.12.0 为了堵住“静态审阅直接 approve”而要求 diff 模式 `verify_passed=true`，但 release 触发的公开真实基准立刻在 `node-dirty-unchanged-good` 报错：基线本来就有 4 个真实失败、改动没有新增任何回归时应允许语义 `approve`，而 `verify_passed` 因基线非零退出必为 false。v1.12.1 把条件改为：必须有已执行的沙盒回归，且 `regression_free/target_unchanged/sandbox_deleted` 全为真，并且满足 `verify_passed=true`（after 全绿），或基线本来就有已解析失败且无新增回归（dirty baseline：`before_exit_code != 0` 且有 before 失败记录）；`patch_error` 必须为空。纯规则 `adjudicate` 对 dirty baseline 仍 fail-closed 判 `BLOCKED`；未验证、命令没跑出测试（pytest exit 5）仍不能 `approve`。回归测试更新 `tests/test_bridge_change_mcp.py::RuleAdjudicationTests::test_non_regressive_but_not_all_green_is_blocked_not_pass`。
+- **恢复四条主闭环的对外定位**：README / README.en / PROJECT.md / AGENTS.md / SKILL.md 不再把“安全门禁”当产品主语，而是先讲清四条主线——证据化工程审计与**最小必要改造、不过度**；按需教学让人学懂；`intake/patrol` 受控知识更新保持先进；`opensource` 脱敏整理后安全开源。改动门禁/SARIF/防作弊明确定位为证据底座，并注明这不是 AI 安全审计/渗透测试/合规认证。新增可复验样板 [`docs/案例-下载目录整理器.md`](docs/案例-下载目录整理器.md) 与 `examples/minimal-engineering/downloads-organizer/`（改前 32 行、无测试且默认搬文件；改后仍为标准库单脚本，加入预览/`--apply`/冲突跳过/4 个 `unittest`/简短说明；没有加数据库、服务或第三方依赖）。本机实跑 `python -m unittest discover -s tests -v`：4 tests OK；两次 `precheck` 均 `read_only_target_unchanged=true`。README 压缩后 `README.md + AGENTS.md` 为 19,967 字符（旧预算上限 25,000），并修复 v1.12.1 CI 中因新增文字导致的 instruction_chars 超限。
 
 ## v1.12.0 — 2026-12-24
 
