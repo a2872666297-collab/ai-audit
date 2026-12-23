@@ -7,7 +7,7 @@ description: >
   不做：不自动修改被审项目文件、不自动 git commit/push、不把审计结论当成修改代码的授权；
   运行被审项目的测试命令前须已获用户明确同意（用户主动要求跑测试/验证即视为同意），未同意时先展示确切命令。
 metadata:
-  version: "1.12.0"
+  version: "1.12.1"
 ---
 
 # ai-audit（跨环境独立审计与改动评审）
@@ -135,7 +135,7 @@ CI 或只想看确定性结论时，可改用**纯规则裁决**（不接收调�
 语义意见永远不进入 SARIF 的阻断退出码；详见 `docs/SARIF与GitHubAction.md`。
 
 - 四种 verdict：`approve`（合理可合）、`revise`（方向合理但必须改指定问题）、`reject`（不合理，建议退回/换方案）、`insufficient_evidence`（信息不足，说明缺什么）。
-- **工具会强制拦截（报错退出码 2）**：存在硬阻断、沙盒回归、或你列了 P0/P1 findings 时不能给 `approve`；diff 模式未完成 `verify` 或 `verify_passed` 不为真（after 未全绿）时也只能给 `revise`/`reject`/`insufficient_evidence`，不能静态审阅直接放行。给 `revise`/`reject` 必须至少写一条具体 finding。同一 `cr_id` 重验后旧 `rule_verdict` 与旧 `final` 都会失效、报告重写，必须重新裁决/定稿。遇到拦截请如实改判 verdict 或解决问题后重审，不要改文件绕过。
+- **工具会强制拦截（报错退出码 2）**：存在硬阻断、沙盒回归、或你列了 P0/P1 findings 时不能给 `approve`；diff 模式未完成 `verify`，或命令没跑出测试（如 pytest exit 5）不能 `approve`。若 after 全绿（`verify_passed=true`）可批准；若基线本来就有已解析失败、after 未新增失败（dirty baseline，`verify_passed=false` 但 `regression_free=true`），纯规则会 `BLOCKED`，你可以在 notes 里说明基线背景后语义 `approve`。给 `revise`/`reject` 必须至少写一条具体 finding。同一 `cr_id` 重验后旧 `rule_verdict` 与旧 `final` 都会失效、报告重写，必须重新裁决/定稿。遇到拦截请如实改判 verdict 或解决问题后重审，不要改文件绕过。
 - `proposal` 方案评审的结论 `basis` 会标为 `proposal_only`、`verified_by_tests=false`，汇报时必须说明“这是方案层面判断，尚未跑代码验证”。
 
 ### 第 5 步：给用户做汇报

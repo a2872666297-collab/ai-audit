@@ -37,9 +37,12 @@ python tools/auditkit.py sarif --slug my-pr --cr-id cr-... --out ai-audit.sarif
 | `BLOCKED` | 未跑沙盒回归（含 `proposal` 方案评审）；或基线本就有失败、改动无新增回归但套件并非全绿 | 规则层无法证明可合，**不默认放行**；需要语义裁判说明或补测试 |
 
 `review-change finalize` 仍是宿主 AI 的语义裁判通道（仍受硬门禁拦截 P0/P1 与硬阻断；
-diff 模式还必须先有沙盒 `verify_passed=true`，未验证或 after 未全绿只能 `revise`/`reject`/
-`insufficient_evidence`，不能再以静态审阅直接 `approve`）。同一记录重验后旧 `final` 和旧规则
-裁决一起失效，旧报告同步重写。`adjudicate` 是与之并行的、可由 CI 单独依赖的确定性通道。
+diff 模式还必须有已执行的沙盒证据且 `regression_free=true`：after 全绿（`verify_passed=true`），
+或基线本来就有已解析失败而 after 未新增失败（dirty baseline，`verify_passed=false`）。未验证或
+命令没跑出测试（如 pytest exit 5）只能 `revise`/`reject`/`insufficient_evidence`，不能再以静态
+审阅直接 `approve`。此时 `adjudicate` 对 dirty baseline 仍判 `BLOCKED`，语义裁判须在 notes 中
+说明为何认可基线背景。同一记录重验后旧 `final` 和旧规则裁决一起失效，旧报告同步重写。
+`adjudicate` 是与之并行的、可由 CI 单独依赖的确定性通道。
 MCP 也已提供 `review_change_adjudicate` 与 `review_change_finalize` 两个工具。
 
 ## SARIF 规则表

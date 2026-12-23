@@ -409,6 +409,16 @@ class RuleAdjudicationTests(unittest.TestCase):
         self.assertEqual(out["status"], "BLOCKED")
         self.assertTrue(out["verify_summary"]["regression_free"])
         self.assertFalse(out["verify_summary"]["verify_passed"])
+        # 但语义裁判可在读懂“已知基线失败 + 无新增回归”后判 approve（真实基准的 dirty-baseline 好改动）
+        rec_now = json.loads((self.home / "audits" / rec["slug"] / "change-reviews" / f"{rec['cr_id']}.json").read_text(encoding="utf-8"))
+        self.assertTrue(rec_now["verify"]["before_failed_ids"])
+        finalized = finalize_change_review(self.home, rec["slug"], rec["cr_id"], "approve",
+                                           {"reviewer": "independent-rv",
+                                            "notes": "基线本来就有 test_old_failure，after 未新增失败，改动可合",
+                                            "findings": []})
+        self.assertEqual(finalized["verdict"], "approve")
+        self.assertEqual(finalized["basis"], "diff_plus_sandbox")
+        self.assertFalse(finalized["verified_by_tests"])
 
     def test_reverify_invalidates_previous_pass(self):
         # 先全绿拿 PASS，再用一个必然非全绿的命令重验；旧 PASS 不得被 sarif 沿用

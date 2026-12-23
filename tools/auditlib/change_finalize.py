@@ -26,6 +26,34 @@ VERDICT_LABELS = {
 }
 
 
+def _sandbox_approve_evidence_error(v: dict) -> str | None:
+    """diff 模式 approval 必须有真沙盒证据；不能拿静态审阅冒充。
+
+    两种可接受的证据状态：
+    1. 沙盒 after 全绿（verify_passed=true）；或
+    2. 改动前的基线本来就有已知失败，after 同样失败但 regression_free=true
+       （dirty baseline）；此时规则裁决仍 BLOCKED，但语义裁判可依据“无新增回归”判 approve。
+       不允许把“没有任何测试运行”的 exit 5/解析不到失败也算作已知基线失败。
+    """
+    if not v.get("ran_after"):
+        return "diff 改动尚未完成沙盒回归验证（verify.ran_after 不为 true），不得 approve；请先运行 review-change verify，或改判 revise/reject/insufficient_evidence"
+    stable = (v.get("regression_free") is True and v.get("target_unchanged") is True
+              and v.get("sandbox_deleted") is True)
+    if not stable:
+        return "沙盒回归未证明无新增回归/目标未变/临时副本已删（regression_free/target_unchanged/sandbox_deleted 须全为 true），不得 approve；请改判 revise/reject/insufficient_evidence 或修复后重新验证"
+    if v.get("verify_passed") is True:
+        return None
+    before_count = v.get("before_fail_count")
+    baseline_had_known_failures = bool(
+        v.get("before_failed_ids") or v.get("before_failed_packages")
+        or (isinstance(before_count, (int, float)) and before_count > 0)
+    )
+    if (v.get("before_exit_code") not in (0, None) and baseline_had_known_failures
+            and v.get("patch_error") in (None, "")):
+        return None
+    return "沙盒回归未证明 after 全绿且无新增回归（verify_passed 不为 true，且不是有已知基线失败的无回归重验），不得 approve；请改判 revise/reject/insufficient_evidence 或修复后重新验证"
+
+
 def finalize_change_review(home: Path, slug: str, cr_id: str, verdict_raw: str,
                            assessment: dict, reviewer_arg: str | None = None) -> dict:
     rec = load_review(home, slug, cr_id)
@@ -76,11 +104,9 @@ def finalize_change_review(home: Path, slug: str, cr_id: str, verdict_raw: str,
         if p01:
             errors.append(f"仍有 {len(p01)} 条 P0/P1 发现，不得判 approve（应判 revise 或 reject）")
         if rec["mode"] == "diff":
-            if not v.get("ran_after"):
-                errors.append("diff 改动尚未完成沙盒回归验证（verify.ran_after 不为 true），不得 approve；请先运行 review-change verify，或改判 revise/reject/insufficient_evidence")
-            elif not (v.get("verify_passed") is True and v.get("regression_free") is True
-                      and v.get("target_unchanged") is True and v.get("sandbox_deleted") is True):
-                errors.append("沙盒回归未证明 after 全绿且无新增回归（verify_passed/regression_free/target_unchanged/sandbox_deleted 须全为 true），不得 approve；请改判 revise/reject/insufficient_evidence 或修复后重新验证")
+            evidence_error = _sandbox_approve_evidence_error(v)
+            if evidence_error:
+                errors.append(evidence_error)
     if verdict in {"revise", "reject"} and not norm_findings:
         errors.append(f"判定为 {verdict} 时必须列出至少一条具体问题 findings")
     if errors:
