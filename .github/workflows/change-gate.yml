@@ -1,0 +1,46 @@
+name: Change gate (ai-audit dogfood)
+
+# 本仓库自己用自己的 composite Action 对每个 PR 做改动门禁。
+# 它验证的是确定性层：静态硬门禁 + 真基线 before/after 沙盒回归 + 纯规则裁决。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: change-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  change-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch PR base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git fetch origin "$BASE_REF" --depth=1
+
+      - name: Install test runner
+        run: python -m pip install --upgrade pip pytest
+
+      - name: ai-audit deterministic change gate
+        uses: ./
+        with:
+          base: origin/${{ github.base_ref }}
+          slug: ai-audit-pr-${{ github.event.pull_request.number }}
+          goal: "PR #${{ github.event.pull_request.number }}"
+          author: github-pr
+          command: "python -m pytest -q -p no:cacheprovider tests/test_sarif.py tests/test_b_evaluation_binding.py tests/test_bridge_change_mcp.py"
+          timeout: "300"
+          upload-sarif: "false"

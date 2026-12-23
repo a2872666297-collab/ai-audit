@@ -32,3 +32,82 @@ jobs:
           command: "python -m pytest -q -p no:cacheprovider tests/test_b_evaluation_binding.py"
           timeout: "180"
           upload-sarif: "false"
+
+  upload-selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unverified diff through action with upload-sarif enabled (expected BLOCKED)
+        id: gate
+        continue-on-error: true
+        uses: ./
+        with:
+          base: HEAD~1
+          slug: action-sarif-upload-selftest
+          goal: "验证 upload-sarif: true 分支（无 command 的 diff 应 BLOCKED）"
+          author: action-selftest
+          upload-sarif: "true"
+
+      - name: Assert fail-closed verdict and uploaded Code Scanning analysis
+        if: always()
+        shell: bash
+        env:
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
+          RULE_STATUS: ${{ steps.gate.outputs['rule-status'] }}
+          SARIF_FILE: ${{ steps.gate.outputs['sarif-file'] }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "gate outcome=$GATE_OUTCOME rule status=$RULE_STATUS sarif=$SARIF_FILE"
+          test "$GATE_OUTCOME" = "failure"
+          test "$RULE_STATUS" = "BLOCKED"
+          test -s "$SARIF_FILE"
+          python3 - "$SARIF_FILE" <<'PY'
+          import json, sys
+          doc = json.load(open(sys.argv[1], encoding="utf-8"))
+          run = doc["runs"][0]
+          rule_ids = {r["ruleId"] for r in run.get("results") or []}
+          assert doc["version"] == "2.1.0"
+          assert "AIAUD009" in rule_ids, rule_ids
+          assert run["properties"]["ruleStatus"] == "BLOCKED"
+          print("local SARIF verified:", sorted(rule_ids))
+          PY
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+          base = "https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"]
+          headers = {
+              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          def get(path):
+              req = urllib.request.Request(base + path, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.load(resp)
+          sha = os.environ["GITHUB_SHA"]
+          analysis = None
+          for _ in range(30):
+              rows = get("/code-scanning/analyses?tool_name=ai-audit&per_page=100")
+              matches = [a for a in rows if a.get("commit_sha") == sha and a.get("category") == "ai-audit"]
+              if matches:
+                  analysis = max(matches, key=lambda a: a.get("id", 0))
+                  break
+              time.sleep(3)
+          assert analysis is not None, "upload-sarif did not produce a code-scanning analysis for this commit"
+          assert analysis.get("results_count", 0) >= 1, analysis
+          assert analysis.get("rules_count", 0) >= 1, analysis
+          print("Code Scanning analysis:", {k: analysis.get(k) for k in (
+              "id", "tool", "ref", "commit_sha", "category", "results_count", "rules_count", "url")})
+          assert analysis.get("tool", {}).get("name") == "ai-audit", analysis.get("tool")
+          PY
