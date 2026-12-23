@@ -39,7 +39,7 @@ def cmd_glossary(args) -> int:
     action = args.glossary_action
     terms = load_glossary(home)
     if action == "list":
-        rows = [{"id": t.get("id"), "en": t.get("en"), "zh": t.get("zh"), "status": t.get("status")} for t in terms]
+        rows = [{"id": t.get("id"), "en": t.get("en"), "zh": t.get("zh"), "ipa": t.get("ipa"), "status": t.get("status")} for t in terms]
         print(json.dumps({"count": len(rows), "terms": rows}, ensure_ascii=False, indent=2))
         return 0
     if action == "get":
@@ -58,9 +58,9 @@ def cmd_glossary(args) -> int:
         entry = load_json(Path(args.entry).resolve())
         if not isinstance(entry, dict):
             raise AuditError("术语条目必须是 JSON 对象")
-        for req in ("en", "zh", "plain", "technical", "domain", "purpose"):
+        for req in ("en", "zh", "ipa", "plain", "technical", "domain", "purpose"):
             if not isinstance(entry.get(req), str) or not entry[req].strip():
-                raise AuditError(f"术语条目缺少必填字段或为空: {req}")
+                raise AuditError(f"术语条目缺少必填字段或为空: {req}" + ("（英语术语音标，如 /ˈeɪdʒənt/）" if req == "ipa" else ""))
         if not isinstance(entry.get("scenarios"), list) or not entry["scenarios"]:
             raise AuditError("术语条目的 scenarios 必须是非空数组")
         if entry.get("related") is not None and not isinstance(entry.get("related"), list):

@@ -532,17 +532,23 @@ class ToolIntegrationTests(unittest.TestCase):
         self.assertGreaterEqual(out["count"], 25)
         got = run_json(self.home, "glossary", "get", "--term", "Checkpoint")
         self.assertEqual(got["zh"], "检查点")
+        self.assertTrue(str(got.get("ipa", "")).startswith("/"), "术语应带 IPA 音标")
         found = run_json(self.home, "glossary", "search", "--query", "评测")
         self.assertGreaterEqual(found["count"], 1)
         custom = run_json(self.home, "glossary", "get", "--term", "Cross-Agent Continuation Protocol")
         self.assertEqual(custom["status"], "project_custom")
         bad = self.tmp / "badterm.json"
-        bad.write_text(json.dumps({"en": "Foo Protocol", "zh": "福协议", "plain": "x", "technical": "x", "domain": "x",
+        bad.write_text(json.dumps({"en": "Foo Protocol", "zh": "福协议", "ipa": "/fuː/", "plain": "x", "technical": "x", "domain": "x",
                                    "purpose": "x", "scenarios": ["x"], "status": "industry_standard", "sources": []}, ensure_ascii=False), encoding="utf-8")
         proc = run_cli(self.home, "glossary", "add", "--entry", str(bad), expect=2)
         self.assertIn("sources", proc.stderr)
+        no_ipa = self.tmp / "noipa.json"
+        no_ipa.write_text(json.dumps({"en": "Foo Bar", "zh": "福吧", "plain": "x", "technical": "x", "domain": "x",
+                                      "purpose": "x", "scenarios": ["x"], "status": "design_proposal", "sources": []}, ensure_ascii=False), encoding="utf-8")
+        proc_ipa = run_cli(self.home, "glossary", "add", "--entry", str(no_ipa), expect=2)
+        self.assertIn("ipa", proc_ipa.stderr)
         good = self.tmp / "goodterm.json"
-        good.write_text(json.dumps({"en": "Foo Continuation", "zh": "福接续", "plain": "x", "technical": "x", "domain": "x",
+        good.write_text(json.dumps({"en": "Foo Continuation", "zh": "福接续", "ipa": "/fuː kənˌtɪnjuˈeɪʃn/", "plain": "x", "technical": "x", "domain": "x",
                                     "purpose": "x", "scenarios": ["x"], "status": "design_proposal", "sources": [], "depth": "brief"}, ensure_ascii=False), encoding="utf-8")
         added = json.loads(run_cli(self.home, "glossary", "add", "--entry", str(good)).stdout)
         self.assertTrue(added["added"].startswith("T"))

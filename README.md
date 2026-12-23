@@ -16,10 +16,13 @@ ai-audit/
 ├── rubric/rubric.v1.json          # 10 维度权重、检查项、flags 触发、评级与预算默认值
 ├── rubric/acceptance.v1.json      # 产出验收模板（内容/选品/数据/软件/通用）与抽样参数
 ├── templates/report.md            # 18 项审计报告骨架
+├── templates/lesson.md            # 课后课堂模板（先汇报后上课；一段一段讲底层/前沿概念）
+├── templates/term.md              # 单术语详解模板（用户只发术语名/问详细情况时用）
+├── examples/lesson-01.md          # 课后课堂示例（用 ai-audit 自审讲 4 个概念）
 ├── tools/auditkit.py              # 薄 CLI 入口 + 兼容导出
 ├── tools/auditlib/                # 模块化确定性实现（仅标准库，门面 + 子模块，全部 ≤400 行）
 ├── bench/cases.v1.json            # 12 个验收场景夹具与 26 条判断断言
-├── learning/glossary.jsonl        # 术语种子库
+├── learning/glossary.jsonl        # 术语库（35 条）与 learning-log（教学日志）
 ├── docs/                          # 架构设计报告、命令参考、实现记录、竞品学习报告
 ├── tests/                         # pytest/unittest 测试（125 项）
 ├── pytest.ini                     # testpaths=tests；并行（-n auto）与临时目录隔离
@@ -60,6 +63,14 @@ python tools/auditkit.py ledger --slug my-project --entry ledger-entry.json
 ## 基准与独立复核校准
 
 `auditkit bench --run bench_work --state-home bench_work/.bench-home`：12 个夹具、37 条确定性断言 + 26 条判断断言。未在 `state_home` 提供审计产物时判断断言为 `pending`。2026-12-23 已为 12 个夹具补齐真实审计产物并完成校验：确定性 37/37、判断 26/26 可评估且通过（12/12 场景通过）。校准表 `bench_work/calibration.json` 由独立只读复核代理（AI，WorkBuddy）逐条核对产物后签署；`--require-calibrated` 退出码 0：`calibrated=26`、`calibrated_pass_rate=1.0`、`calibration_agreement=1.0`、`calibration_complete=true`。复核人须署名并注明身份，人类或独立只读 AI 代理均可（不得由产出该批产物的作者自查）。
+
+## 术语与课后课堂（V4）
+
+- **先汇报，再上课**：报告只写审计结论、证据和发现；汇报完成后开“课后课堂”，只讲本次工作里真正出现、属于底层知识或最前沿知识的 2–4 个重要概念；命令名、参数、文件名等旁枝末节不讲。
+- 课堂按 `templates/lesson.md` 写：一段一段、一个名词一个名词地讲；每个英文术语首次出现标 IPA 音标，先用生活化的话说明白，再用使用者自己项目里的真实文件/数字/输出举例，必要时配小表或简单字符图，不做术语卡。课程存 `audits/<slug>/lessons/lesson-NN-<topic>.md`，示例见 `examples/lesson-01.md`。
+- **单词触发详解**：用户只发来一个术语名（例如只输入 `Multi-Agent`）或问“XX 的详细情况/怎么理解”，就直接按 `templates/term.md` 讲透：读音与字面（IPA）、一句话人话 + 生活类比、解决什么问题、典型使用场景、相近概念区别、在 AI/Agent/Harness 里的位置、在用户项目里怎么出现、什么时候不需要它/常见误区，必要时配简单图表与 2–3 道小自测。
+- 报告第 16 节只写“本次课后课堂讲哪几个概念 + 课程文件路径”，不堆术语卡。
+- 术语库 `learning/glossary.jsonl`（35 条，每条必须有 `en` / `ipa` / `zh` / `plain` 等字段）用于查词和跨项目复用：`glossary search --query 证据`、`glossary list`、`glossary get --term "Evidence Tier"`；`glossary add --entry term.json` 缺 `ipa` 会被拒绝。课后用 `teaching --slug <slug> --entry teaching.json` 记录本课概念、自测错题与薄弱项，`teaching --status` 看统计与建议深度。
 
 ## 运行测试
 

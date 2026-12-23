@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v1.4.3 — 2026-12-23
+- 课后课堂：新增 `templates/lesson.md`——先完成审计/优化汇报，再上课；只讲本次工作里真正出现、属于底层或最前沿的 2–4 个概念；一段一段、一个名词一个名词用平实的话讲，不做术语卡；英文术语首次出现标 IPA 音标，必要时配小表或简单字符图，可附 3–5 道自测题。
+- AGENTS §8 重写为“先汇报，再上课”；报告第 16 节只保留 1–2 句课堂预告与课程文件路径；§10 两层输出改为“简练汇报（保留术语）→ 课后课堂”。
+- 首课重写为 4 个重要概念（A/B/C 三个分数、证据分级、过度/欠工程化、闭环探针），含 4 道自测题与答案解析；本地存 `audits/ai-audit/lessons/lesson-01.md`，开源包附 `examples/lesson-01.md`。
+- 新增 `templates/term.md` 单术语详解模板：用户只发一个术语名或问“XX 的详细情况/怎么理解”时，不反问、不贴 JSON/卡片，直接按“一句话人话+生活类比→读音与字面(IPA)→解决什么问题→典型场景→相近概念区别→在 AI/Agent/Harness 中的位置→在用户项目中怎么出现→何时不需要/常见误区→可选图表与 2–3 道小自测”一段一段讲；AGENTS §8、`templates/lesson.md`、README 同步。
+- 术语库：35 条全部回填 IPA 音标并修正 6 条 `en/zh` 颠倒；`glossary add` 强制 `ipa` 必填，`glossary list` 显示 `ipa`；补记 Probe 教学日志。
+- 同步更新 `templates/report.md`、README、`docs/命令参考.md`；125 条测试通过。
+
 ## v1.4.2 — 2026-12-23
 - 新增 `auditkit probe` 闭环探针：把目标复制到系统临时目录，向一个源码文件末尾追加一行可撤销注释，运行指定验证命令后删除副本；**不写目标目录**（记录目标文件改动前后 sha256），复制时跳过 `.git`/依赖/缓存/符号链接。
 - 强制审批：`--print-commands` 展示确切改动与命令，经用户确认后 `--approve-commands --approved-by` 才执行；结果写 `audits/<slug>/probe.json` 与 `probes/probe-<run_id>.json`；通过才 `probe_passed=true`/`loop_proven`，失败/超时/出错如实记 `loop_failed` 并退出 1。
