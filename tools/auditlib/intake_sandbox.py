@@ -206,6 +206,7 @@ def run_sandbox(home: Path, record: dict, timeout: int = 300, pytest_workers: in
         save_record(home, record)
         print(json.dumps({
             "id": record["id"], "status": record["status"], "sandbox_passed": True,
+            "bench_mode": bench_mode,
             "test_wall_sec": sb["test_wall_sec"], "target_unchanged": target_unchanged,
             "steps": [{"name": s["name"], "status": s["status"], "exit_code": s.get("exit_code"), "summary": s.get("summary")} for s in steps],
             "next": "由非作者的独立只读复核人执行 auditkit intake review --id <id> --entry <review.json>",
