@@ -38,7 +38,23 @@ def _find_go() -> str | None:
     env_go = os.environ.get("AI_AUDIT_GO_BIN")
     if env_go and Path(env_go).is_file():
         return env_go
-    return shutil.which("go")
+    on_path = shutil.which("go")
+    if on_path:
+        return on_path
+    # GitHub Actions 等 CI runner 预装 Go 常放在 toolcache 目录但未加入 PATH，回退查找以便 CI 真跑而非 skip
+    import glob
+    patterns = [
+        "/usr/local/go/bin/go",
+        "/opt/hostedtoolcache/go/*/x64/bin/go",
+        "C:/hostedtoolcache/windows/go/*/x64/bin/go.exe",
+        "/opt/hostedtoolcache/go/*/x64/bin/go.exe",
+    ]
+    for pat in patterns:
+        matches = sorted(glob.glob(pat), reverse=True)
+        for m in matches:
+            if Path(m).is_file():
+                return m
+    return None
 
 
 class GoPackageAndMultiFormatParsingTests(unittest.TestCase):
