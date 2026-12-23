@@ -9,7 +9,7 @@
 - evaluation  冻结验收与固定样本评测
 - verification 授权、计划、备份、回滚、验证
 - teaching    术语、教学日志、经验库
-- benchmark   质量基准与人工校准
+- benchmark   质量基准与复核校准
 - review      v0.5 独立复核：复核记录、复核发现回流、validate 关单门槛
 - agentguard  编码 Agent 护栏专项：只读线索，不计入 A/B/C
 - opensource  开源发布：排除缓存/敏感文件、内容扫描/脱敏、生成可推 GitHub 的干净副本

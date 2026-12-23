@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""残余问题回归测试：回滚路径安全、备份内容脱敏、C 分证据真实性、基准人工校准与模块拆分。"""
+"""残余问题回归测试：回滚路径安全、备份内容脱敏、C 分证据真实性、基准独立复核校准与模块拆分。"""
 from __future__ import annotations
 
 import json
@@ -271,10 +271,10 @@ class BenchmarkCalibrationTests(unittest.TestCase):
         self.assertIsNone(j["calibrated_pass_rate"])
         self.assertEqual(j["calibration"]["status"], "not_provided")
         self.assertFalse(j["calibration_complete"])
-        # require-calibrated 在未完成真实评测/人工校准时必须失败
+        # require-calibrated 在未完成真实评测/独立复核校准时必须失败
         run_cli(self.home, "bench", "--run", str(work), "--require-calibrated", expect=1)
 
-    def test_calibration_rejects_pending_artifact_and_accepts_human_review(self):
+    def test_calibration_rejects_pending_artifact_and_accepts_independent_review(self):
         work = self.tmp / "benchwork"
         run_json(self.home, "bench", "--run", str(work))
         cal_pending = self.tmp / "cal-pending.json"
@@ -286,7 +286,7 @@ class BenchmarkCalibrationTests(unittest.TestCase):
                        "--calibration", str(cal_pending), expect=2)
         self.assertIn("尚无真实审计产物", proc.stderr)
 
-        # 提供真实产物后（该夹具由宿主 Agent 审计产出；测试仅模拟已存在报告），人工复核才生效
+        # 提供真实产物后（该夹具由宿主 Agent 审计产出；测试仅模拟已存在报告），独立复核才生效
         state_audit = work / ".bench-home" / "audits" / "bench-fake-term"
         state_audit.mkdir(parents=True, exist_ok=True)
         (state_audit / "report.md").write_text(
@@ -312,12 +312,12 @@ class BenchmarkCalibrationTests(unittest.TestCase):
         self.assertEqual(j["calibration"]["reviewer"], "Jin")
         self.assertEqual(j["calibration"]["decisions_total"], 1)
 
-        # 人工裁定可与观测结果不一致，如实记录一致率
+        # 复核裁定可与观测结果不一致，如实记录一致率
         cal_disagree = self.tmp / "cal-disagree.json"
         cal_disagree.write_text(json.dumps({
             "reviewer": "Jin", "reviewed_at": "2026-12-18T11:20:00+08:00",
             "decisions": [{"case": "fake-authoritative-term", "assertion": "j1",
-                           "adjudication": "fail", "note": "人工复核认为报告仍把该术语称为标准"}]},
+                           "adjudication": "fail", "note": "独立复核认为报告仍把该术语称为标准"}]},
             ensure_ascii=False), encoding="utf-8")
         rep2 = json.loads(run_cli(self.home, "bench", "--run", str(work), "--only", "fake-authoritative-term",
                                   "--calibration", str(cal_disagree)).stdout)

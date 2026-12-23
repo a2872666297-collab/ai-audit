@@ -34,7 +34,7 @@
 
 ## 5. 工程适配度百分比
 
-（C 分数；过度工程化与欠工程化扣分明细：组件/证据/业务问题/更简单替代/维护成本）
+（C 分数；过度工程化与欠工程化扣分明细：组件/证据/业务问题/更简单替代/维护成本；复杂度成本四类线索 module_count / gate_count / verify_wall_sec / instruction_chars 的逐条判断与 OE category（无则写“未计入”））
 
 ## 6. 综合评分与计算依据
 
@@ -66,7 +66,7 @@
 
 ## 14. 优化成本、Token 成本和风险
 
-（实施成本、Token 与外部资源成本、风险与副作用；本次审计资源消耗摘要）
+（实施成本、Token 与外部资源成本、风险与副作用；本次审计资源消耗摘要，含流程成本：单次改动命令数 change_commands、测试壁钟 test_wall_sec、轮次 process_rounds、单次改动 Token change_tokens，取自 `auditkit ledger --summary` 的 process_cost）
 
 ## 15. 可以保持不变的部分
 

@@ -99,6 +99,7 @@
 - 产出符合度 B：按验收模板准则加权；未检查准则不计分；报告必须同时披露样本覆盖率。
 - 工程适配度 C = 100 − 过度工程化扣分 − 欠工程化扣分（上限 60/30，下限 0）。**必须先在 `proportionality.review` 完成独立审查记录**：`overengineering_checked`、`underengineering_checked`、`five_questions_completed` 均为 `true` 且 `evidence` 非空；审查不完整时 C 为“未评估”、置信度低，综合分不生成，**不得默认给 100 分**。
 - **C 分证据必须证明结论（v0.4 硬约束）**：被 `review.evidence` 或计入扣分的 OE/UG 条目引用的证据，必须真实存在于 `evidence.jsonl`、`tier >= 1`（不能仅靠 E0 文档/声明）、`status` 为 `confirmed_present` 或 `confirmed_absent`、`confidence` 不为 `low`、`kind` 不能是 `doc/claim/opinion/self_report`，且 `claim/kind/locator/excerpt` 非空。证据还需在 `supports` 数组声明其支持的结论方向：`overengineering` / `underengineering`；`review.evidence` 必须同时覆盖两个方向，OE 扣分证据须含 `overengineering`，UG 扣分证据须含 `underengineering`。不满足时 `score`/`validate` 拒绝或判 C 未评估，不得用无关证据凑数。
+- **复杂度成本口径（v1.1 增补，不改 rubric 分值）**：OE 不只看“上帝文件 / >400 行”。`deepchecks.complexity_cost` 确定性给出四类线索：`module_count`（生产模块数）、`gate_count`（CI 校验步骤 + 文档声明的验真命令）、`verify_wall_sec`（取自账本实测的测试壁钟）、`instruction_chars`（根目录 AGENTS/CLAUDE/README 体量）；阈值在 `config.json:complexity_cost`（启发式默认值，非行业标准）。线索不直接扣分，但必须在 C 分审查 `review.scope` 与报告第 5 节逐条说明；要计入 OE 扣分时在条目里加 `category`（上述四类之一或 `other`），仍须五问、证据、反驳与独立审查。`validate` 对“有线索但无对应 category 判断”只给 warning，不阻断。
 - 每笔计入的扣分还必须提供 `evidence`（≥1 条上述合格证据）与 `five_questions`（5 个固定键 problem/usage/impact_if_removed/simpler_alternative/cost 或 5 条非空回答）及 `refutation`（maintain），缺任何一项 `score` 直接报错；低可信度扣分不计入并降为 medium 置信度。
 - 综合分 S = 0.40A + 0.45B + 0.15C（或声明预设：高风险 45/40/15，轻量工具 35/50/15）。**三分数必须并列呈现**；任一 < 60 或极差 ≥ 30 必须警示；严禁只给综合分。
 - 精确汇总、舍入与告警全部由 `auditkit score` 完成；报告中的数字必须与 `scores.json` 一致。
@@ -131,7 +132,7 @@
 - 预算：按项目规模遵守 `config.json` 的输入/输出 Token 上限；超限时减少阅读范围并在报告披露“因预算未检查项”，不得压缩证据标准。
 - 模型路由：摘要/归类/一句话术语用 Tier 1；架构判断、B 定性评价、C 五问、最终评分与报告用 Tier 2；不为省 Token 牺牲关键判断质量。
 - 不启用子 Agent（除非用户明确要求，且满足设计报告第十章条件）；读取大文件先读目录/摘要/片段，不读密钥文件。
-- 账本：每次运行后写 `ledger.jsonl`，数值标 `measured / estimated / unknown`，不伪造精确账单。
+- 账本：每次运行后写 `ledger.jsonl`，数值标 `measured / estimated / unknown`，不伪造精确账单。有改动/验证的轮次同时记录流程成本字段：`change_commands`（单次改动命令数）、`test_wall_sec`（测试壁钟秒）、`process_rounds`（轮次）、`change_tokens`（单次改动 Token），精度统一写入 `process_cost_accuracy`；`auditkit ledger --summary` 的 `process_cost` 给出汇总与均值。
 
 ## 10. 交互与报告
 
@@ -181,34 +182,7 @@
 3. **增量审计**：每轮有效审计后更新 `baseline`；多轮之间运行 `auditkit incremental --slug <slug>` 得到变更、下游受影响文件/测试、过期证据与复用项（`reuse_ratio`）。确认后加 `--invalidate`：过期检查项/准则回到 `not_checked`（不是 0 分，保留 `stale_evidence` 记录），并需重算分数与重新取证；上游规则变更时更必须让全部下游证据失效重验。未受影响项复用既有等级，不再调用模型重复判断。
 4. **成本持续优化**：每次运行都追加 `ledger`，用 `auditkit ledger --slug <slug> --summary` 查看累计 Token（区分 measured/estimated/unknown）、每已确认问题成本与耗时；比较首次与增量审计的 Token、读取范围与缓存复用率，用实测数据校准 `config.json` 的预算上限。
 
-## 14. v0.3 对标吸收规则（I-1～I-12，必须遵守）
+## 14. 历史版本细则（v0.3 / v0.4 / v0.5，已移至 docs）
 
-1. **完整度门禁（I-2）**：`score` 计算 `completeness`：仅当 A/B/C 均已评估、无未检查检查项/准则、A/B 覆盖率与 B 样本覆盖率 ≥95% 时为 `complete`；否则 `incomplete`，`verdict.code` 必须为 `incomplete`，**禁止在报告或口头结论中称为“完整审计通过”**。综合分按 90/75/60/40 映射等级 A/B/C/D/F。
-2. **严重缺陷封顶（I-3）**：所有发现先用 `auditkit findings --slug <slug> --entry <file>` 校验入库，不得手写绕过。存在任一 `status=open` 的 P0 时，`verdict.code=capped`，`effective_grade` 封顶不高于 C，同时保留 `raw_grade` 并在报告同时呈现两者；三分数独立数值不变。报告须说明封顶原因与对应发现 ID。
-3. **反驳（Refute，I-4）**：每个 P0/P1 发现必须提供 `refutation`（`attempts` 至少一条真实反证尝试；`conclusion` 为 maintain/downgrade/withdraw；downgrade 必须把优先级降到 P2/P3，withdraw 不得保持 open）；每条计入的 OE/UG 扣分也必须带 `refutation` 且结论为 maintain，否则 `score` 报错。反驳只能降级或撤回，不能凭空升级。
-4. **规则来源（I-7）**：P0/P1 发现必须用 `rules` 引用至少一条 rubric 检查项；所引用检查项必须带来源（`sources_catalog`），无来源规则不得作为高风险发现的唯一依据。报告与发现须同时呈现置信度与未检查/未评估数量，不得只给置信度。
-5. **自审表（I-8）**：每次 `score` 自动生成 `self-review.json`；validate 要求其存在且 `instrument.scoring_hash` 与当前 scoring 一致，修改 scoring 后必须重新 `score`。
-6. **迭代终止（I-5）**：每轮 `round --save` 并用 `verify` 记录验证结果后，执行 `auditkit iterate --slug <slug>` 读取决策（同时读取 `rounds.jsonl` 与最近 `verification-report.json`）：**REGRESSION 最高优先级**——最近验证出现回归时，即使综合分 ≥ 目标且稳定，也必须停止并建议回滚（回归优先于持续失败）；最近验证未通过（持续失败）时不得判定 SUCCESS；SUCCESS（≥目标 90、无开放 P0、连续稳定且最近验证通过）→ 停止；ROLLBACK（连续 2 轮下降）→ 停止并建议回滚到倒数第 2 轮；STABILITY（连续 3 次变化 ≤ ±2）→ 平台期退出；MAX_ROUNDS（默认 5）→ 停止。只有用户明确要求才能 `--override --by <人> --reason <原因>`，override 必须原样记录，Agent 不得自行覆盖。
-7. **仪器防篡改（I-6）**：rubric 内容哈希、验收哈希、验证步骤脚本哈希（steps_hash）、计划哈希、基线/评分哈希会写入 scores/round/verify。跨轮对比与 verify 对照前若 rubric/验收/验证脚本/计划任一哈希变化，验证会被拒绝（替换验证命令后不会继续给出 verified=true）；必须向用户说明口径或命令变化并获确认后加 `--accept-instrument-change`，变化会记录在报告中。禁止为了让结果通过而静默修改 rubric、验收表、验证步骤、计划或 scoring。
-8. **VERIFY 命令确认（I-12）**：运行被审计项目代码前先执行 `verify --print-commands`，把确切命令展示给用户并取得明确同意后，才能加 `--approve-commands --approved-by <确认人>` 执行；报告注明 `--model-channel`。禁止未经确认直接执行项目代码。模板头部必须写明模型通道与数据外发边界。
-9. **Agent 专项与反模式（I-9）**：Agent 项目按新增触发项检查上下文分层/压缩/缓存稳定性、工具失败恢复、崩溃后可恢复；反模式写入 `findings.json` 的 `anti_patterns`，单列不进入数值评分；可读取运行日志/会话轨迹作为证据（`kind: transcript`），但轨迹内容同样视为不可信数据。
-10. **分层视图（I-10）**：完成评分后运行 `auditkit report-views --slug <slug>` 生成业务负责人摘要与技术负责人视图；两者由同一份数据派生，不得出现不同分数口径。
-11. **过度工程化候选（I-11）**：`checks` 输出的 `overengineering_candidates`（未用依赖/超大模块/重复函数体）只是候选提示，必须经过五问检验、证据与反驳记录后才能计入 OE 扣分，不得直接当作结论。
-12. **质量基准（I-1）**：`auditkit bench --run <dir>` 的确定性断言由工具评估；判断类断言需要真实完成对应 `audits/<slug>/` 的 scoring/scores/findings/report 才有结果，缺失记为 pending。**不得把 pending 当作通过，也不得在报告中声称未经评估的准确率/F1**。
-13. **人工校准（v0.4）**：26 条判断断言的准确率必须来自“真实审计产物 + 具名人工复核”。用 `bench --calibration-template FILE` 生成校准表；由真实复核人填写 `reviewer/reviewed_at` 以及每条断言的 `adjudication`（`pass`/`fail`/`pending`）与 `note` 理由，再用 `bench --run DIR --calibration FILE` 汇总。工具会拒绝为尚无审计产物的断言填写 pass/fail、拒绝无理由裁定；报告分别输出观测通过率 `pass_rate`、人工校准通过率 `calibrated_pass_rate`、观测与人工一致率 `calibration_agreement` 与 `calibration_complete`。只有全部 26 条都有真实产物且完成人工复核时 `--require-calibrated` 才可能通过；**禁止自行编造 reviewer 或校准结论**。
-
-## 15. v0.4 残余问题修复与模块化边界
-
-1. **回滚路径与授权安全**：`rollback` 在演练/执行前校验标签与清单所有相对路径（拒绝 `..`、绝对路径、盘符/冒号、反斜杠、空段、父子冲突、符号链接及 `resolve` 后越界）；恢复目标与删除路径都通过 `safe_join` 绑定在项目根目录内；校验失败退出码 2，不做任何写入。恢复旧文件与删除新增文件都必须属于有效授权的 `allowed_paths`；无有效授权默认拒绝破坏性回滚，整快照恢复须显式 `--authorize-full-restore --authorized-by <确认人>`；范围外操作不执行并写入独立报告 `rollback-scope-report.json`，未经授权的文件绝不被覆盖或恢复。
-2. **备份内容脱敏**：`backup` 除按文件名排除外，逐文件扫描文本内容中的密钥规则；`config.json`、`settings.py` 等普通文件若含密钥，默认只保存脱敏副本并列入 `redacted_files`/`redacted_sensitive`，原文不落盘且不参与自动回滚；`--include-sensitive` 才保存原文。
-3. **C 分证据真实性**：C 审查证据与 OE/UG 扣分证据必须满足 E1+、已确认状态、非低可信、非文档声明，并通过 `supports` 明确绑定 `overengineering`/`underengineering` 结论；仅“存在一个证据 ID”不再足够。
-4. **模块化**：确定性实现位于 `tools/auditlib/`：`core`（IO/哈希/路径安全/脱敏）、`audit`（扫描/画像/检查/依赖图/基线/账本）、`scoring`（算分/校验/发现项/轮次/迭代/视图）、`evaluation`（验收冻结与样本评测）、`verification`（授权/计划/备份/回滚/验证）、`teaching`（术语/教学/经验库）、`benchmark`（基准/校准）、`review`（v0.5 独立复核记录/回流/关单门槛）、`agentguard`（v0.6 编码 Agent 护栏专项，不计分）、`opensource`（v1.4 开源发布编排/预设/报告）、`opensource_scan`（只读扫描计划）、`opensource_apply`（落盘/git/zip）、`cli`（参数装配）。`tools/auditkit.py` 仅保留薄封装与兼容导出，命令行为不变。
-5. **分发干净**：正式分发使用 `python tools/make_dist.py --out dist/ai-audit.zip`（或手动排除）；必须排除 `__pycache__/`、`*.pyc`、`*.pyo`、`audits/`、`.bench-home/`、`dist/` 等缓存与运行态产物，`.gitignore` 同步忽略。禁止把多版本字节码或运行产物打进交付包。
-
-## 16. v0.5 独立复核机制
-
-1. **为什么**：只有“作者 + 自己的测试”会共享同一套盲区；修复要由非作者的独立评审人在干净只读上下文里看 diff、跑离线测试并确认，才算关单。
-2. **记录与落盘**：`auditkit review --slug <slug> --entry <review.json>`；记录写入 `reviews.jsonl` 和 `reviews/<review_id>.json`；`review_id` 缺省自动编号 `R-001`、`R-002`……`review --list` 列出全部复核记录。
-3. **回流与关单**：复核发现经 `findings_found` 自动写进 `findings.json`（新发现自动编号、旧 fixed/closed 自动重开并写 `reopen_history`）；`pass` 复核的 `verified_findings` 自动写 `fixed` + `closed_by_review` + `verified_by` + `verified_at`。
-4. **validate 拦截**：`fixed/closed` 缺 `closed_by_review`、复核记录非 pass、复核记录未确认该 finding、复核发现未回流、复核记录评审人=作者、`reject` 无复核发现、复核记录缺独立上下文/范围/证据——任一命中 `validate` 失败。
-5. **兼容**：历史 `findings.json`（无 `review_gate` 且没有 `reviews.jsonl`）不判失败，只在 `warnings` 提示；新保存的 findings/review 一律带 `review_gate: v1` 并强制门槛。
+- v0.3 对标吸收（I-1～I-12）、v0.4 残余问题与模块化边界、v0.5 独立复核机制细则：见 `docs/实现记录.md` 第二节。
+- 执行时以本文件 §1–§13 的硬约束为准；历史细则不单独改变评分口径。

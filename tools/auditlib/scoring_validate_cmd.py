@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""validate 命令：证据、结构、C 分、复核门槛、报告与密钥泄漏总校验。"""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+
+from decimal import Decimal
+from pathlib import Path
+from .core import (
+    AuditError, _active_flags, _canonical_hash, _instrument_hashes, audit_dir, d, find_secret_matches,
+    home_dir, load_json, now_iso, read_text, round1, sha256_text, slug_ok_or_raise, write_json,
+)
+from .scoring_validate import REPORT_TITLES, _check_evidence_links, _iter_scoring_items, _load_evidence, _validate_proportionality_section, _validate_structure  # noqa: F401
+from .scoring_findings import _validate_findings_doc  # noqa: F401
+from .scoring_engine import compute_scores  # noqa: F401
+
+def cmd_validate(args) -> int:
+    home = home_dir(args)
+    slug = slug_ok_or_raise(args.slug)
+    adir = audit_dir(home, slug)
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    required = ["profile.json", "scoring.json", "scores.json", "evidence.jsonl", "report.md"]
+    for name in required:
+        if not (adir / name).exists():
+            errors.append(f"缺少必要文件: {name}")
+    if not (adir / "acceptance.json").exists():
+        errors.append("缺少冻结验收标准 acceptance.json（请先运行 auditkit acceptance 冻结标准）")
+    if not (adir / "self-review.json").exists():
+        errors.append("缺少 self-review.json（请先运行 auditkit score 生成轻量自审表）")
+    if errors:
+        print(json.dumps({"slug": slug, "valid": False, "errors": errors, "warnings": warnings}, ensure_ascii=False, indent=2))
+        return 1
+
+    scoring = load_json(adir / "scoring.json")
+    rubric = load_json(home / "rubric" / "rubric.v1.json")
+    acceptance = load_json(adir / "acceptance.json")
+    profile_path = adir / "profile.json"
+    profile = load_json(profile_path) if profile_path.exists() else {}
+    ev = _load_evidence(adir / "evidence.jsonl", errors, warnings)
+    scores_file = load_json(adir / "scores.json")
+
+    # 0) 结构与冻结口径一致性：rubric 检查项/权重/版本、冻结验收准则/权重/哈希
+    _validate_structure(scoring, rubric, acceptance, profile, errors)
+
+    # 0.5) findings 结构、严重缺陷、反驳与规则来源
+    findings_path = adir / "findings.json"
+    findings_doc_raw = load_json(findings_path) if findings_path.exists() else None
+    if findings_doc_raw is not None:
+        _validate_findings_doc(findings_doc_raw, rubric, set(ev.keys()), errors, warnings)
+
+    # 0.55) 独立复核门槛：复核记录合法性、fixed/closed 关单记录、复核发现回流
+    from .review_gate import validate_review_gate
+    validate_review_gate(adir, findings_doc_raw, set(ev.keys()), errors, warnings)
+
+    # 0.6) 自审表与仪器哈希
+    sr_path = adir / "self-review.json"
+    if sr_path.exists():
+        sr = load_json(sr_path)
+        sr_sc_hash = (sr.get("instrument") or {}).get("scoring_hash")
+        cur_sc_hash = sha256_text((adir / "scoring.json").read_text(encoding="utf-8"))
+        if sr_sc_hash and sr_sc_hash != cur_sc_hash:
+            errors.append("self-review.json 已过期（scoring.json 已变化），请重新运行 auditkit score")
+        if (sr.get("verdict") or {}).get("code") != (scores_file.get("verdict") or {}).get("code"):
+            errors.append("self-review.json 的 verdict 与 scores.json 不一致，请重新运行 auditkit score")
+
+    # 1) 复算（带 findings 以校验严重缺陷封顶）
+    try:
+        recomputed = compute_scores(scoring, rubric, findings_doc_raw, evidence=ev,
+                                    ctx={"deepchecks_present": (adir / "deepchecks.json").exists()})
+    except AuditError as exc:
+        errors.append(f"scoring.json 无法算分: {exc}")
+        recomputed = None
+    if recomputed is not None:
+        for k in ("A", "B", "C", "S"):
+            a = (recomputed["scores"].get(k) or {}).get("value")
+            b = (scores_file.get("scores", {}).get(k) or {}).get("value")
+            if a is None and b is None:
+                continue
+            if a is None or b is None or abs(float(a) - float(b)) > 1e-6:
+                errors.append(f"scores.json 中 {k}={b} 与复算值 {a} 不一致，请重新运行 auditkit score")
+        for did, dv in recomputed["dimensions"].items():
+            sv = (scores_file.get("dimensions", {}).get(did) or {}).get("score")
+            if dv.get("score") != sv:
+                errors.append(f"维度 {did} 的分数与复算不一致")
+        rc = recomputed.get("completeness") or {}
+        sc_comp = scores_file.get("completeness") or {}
+        if rc.get("status") != sc_comp.get("status"):
+            errors.append("scores.json 的 completeness 与复算不一致，请重新运行 auditkit score")
+        rv = recomputed.get("verdict") or {}
+        sv2 = scores_file.get("verdict") or {}
+        for fld in ("code", "raw_grade", "effective_grade"):
+            if rv.get(fld) != sv2.get(fld):
+                errors.append(f"scores.json 的 verdict.{fld}={sv2.get(fld)} 与复算值 {rv.get(fld)} 不一致，请重新运行 auditkit score")
+        if [c.get("rule") for c in (rv.get("caps") or [])] != [c.get("rule") for c in (sv2.get("caps") or [])]:
+            errors.append("scores.json 的 verdict.caps 与复算不一致，请重新运行 auditkit score")
+        inst = scores_file.get("instrument") or {}
+        cur_rubric_hash = _canonical_hash(rubric)
+        if inst.get("rubric_hash") and inst.get("rubric_hash") != cur_rubric_hash:
+            errors.append("scores.json 记录的 rubric_hash 与当前 rubric 不一致（规则已变更），请重新运行 score 并复核")
+        if inst.get("acceptance_hash") is not None and inst.get("acceptance_hash") != acceptance.get("frozen_hash"):
+            errors.append("scores.json 记录的 acceptance_hash 与冻结验收标准不一致，请重新运行 score")
+
+    # 2) 证据引用与等级封顶
+    for kind, owner, item in _iter_scoring_items(scoring, rubric):
+        _check_evidence_links(kind, owner, item, ev, errors, warnings)
+    _validate_proportionality_section(scoring, ev, errors, warnings)
+    # 2.5) 复杂度成本线索是否在 C 分审查中有回应（只提醒，不阻断；旧审计无该字段不告警）
+    dc_path = adir / "deepchecks.json"
+    if dc_path.exists():
+        try:
+            dc_doc = load_json(dc_path)
+        except AuditError:
+            dc_doc = {}
+        cc = (dc_doc.get("complexity_cost") or {}) if isinstance(dc_doc, dict) else {}
+        cue_kinds = {str(c.get("kind")) for c in (cc.get("cues") or []) if isinstance(c, dict)}
+        if cue_kinds:
+            prop_doc = scoring.get("proportionality") or {}
+            cats = {str(r.get("category")) for key in ("oe", "ug") for r in (prop_doc.get(key) or [])
+                    if isinstance(r, dict) and r.get("category")}
+            unaddressed = sorted(cue_kinds - cats)
+            if unaddressed:
+                warnings.append("deepchecks.complexity_cost 提示复杂度成本候选线索（" + ", ".join(unaddressed) +
+                                "），但 proportionality 未给出对应 category 的 OE/UG 判断；请在 C 分审查/报告第 5 节说明维持、简化或扣分理由")
+
+    # 3) 报告结构与数值
+    report = read_text(adir / "report.md")
+    for i, title in enumerate(REPORT_TITLES, 1):
+        if not re.search(r"^##\s+" + str(i) + r"\.\s*\S", report, re.MULTILINE):
+            errors.append(f"报告缺少第 {i} 项内容，应包含标题: ## {i}. {title}")
+    for label in ("工程化成熟度", "产出符合度", "工程适配度"):
+        if label not in report:
+            errors.append(f"报告必须并列呈现三个独立分数（缺少“{label}”）")
+    for k, name in (("A", "工程化成熟度"), ("B", "产出符合度"), ("C", "工程适配度"), ("S", "综合评分")):
+        val = (scores_file.get("scores", {}).get(k) or {}).get("value")
+        if val is None:
+            continue
+        v = float(val)
+        cands = {f"{v:.1f}", f"{v:g}", str(int(v)) if v == int(v) else f"{v:g}"}
+        if not any(c in report for c in cands):
+            errors.append(f"报告未出现与 scores.json 一致的{name}数值 {v:.1f}")
+    if scores_file.get("scores", {}).get("S", {}).get("value") is None and "综合评分" not in report:
+        warnings.append("综合分未生成（存在未评估的 A/B/C 项），报告仍需说明原因")
+
+    # 4) 密钥泄漏检查
+    secret_files = [adir / name for name in ("report.md", "evidence.jsonl", "findings.json", "reviews.jsonl")]
+    if (adir / "agentchecks.json").exists():
+        secret_files.append(adir / "agentchecks.json")
+    reviews_dir = adir / "reviews"
+    if reviews_dir.is_dir():
+        secret_files.extend(sorted(reviews_dir.glob("*.json")))
+    for p in secret_files:
+        if p.exists():
+            name = p.relative_to(adir).as_posix()
+            text = read_text(p)
+            hits = find_secret_matches(text, name)
+            for h in hits[:20]:
+                errors.append(f"疑似密钥泄漏: {h['rule']} @ {h['locator']} ({h['preview']})")
+
+    for _kw in ((rubric.get("gates") or {}).get("single_pass") or {}).get("report_keywords") or []:
+        if str(_kw) not in report:
+            errors.append(f"报告缺少一次审完必填关键词「{_kw}」：须写明模块化/内聚/耦合判定与一次审完自检")
+
+    # 5) 可选的编码 Agent 护栏专项：仅提醒，不计分、不阻断
+    scan_path = adir / "scan.json"
+    if scan_path.exists() and not (adir / "agentchecks.json").exists():
+        try:
+            scan_doc = load_json(scan_path)
+        except AuditError:
+            scan_doc = {}
+        surface = scan_doc.get("coding_agent_surface") if isinstance(scan_doc, dict) else None
+        if isinstance(surface, dict) and surface.get("applicable"):
+            warnings.append("检测到编码 Agent 指示/配置面：建议运行 auditkit agentchecks --slug <slug>（只读专项线索，不计入 A/B/C）；未运行须在报告未验证范围说明")
+
+    valid = len(errors) == 0
+    _sp = (scores_file.get("single_pass") or {}) if isinstance(scores_file, dict) else {}
+    print(json.dumps({"slug": slug, "valid": valid, "errors": errors, "warnings": warnings,
+                      "single_pass": {"passed": _sp.get("passed"), "reasons": _sp.get("reasons") or []}},
+                     ensure_ascii=False, indent=2))
+    return 0 if valid else 1

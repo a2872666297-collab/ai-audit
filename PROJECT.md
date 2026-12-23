@@ -25,6 +25,7 @@
 - **A 工程化成熟度**（0–100）、**B 产出符合度**（0–100）、**C 工程适配度**（0–100）三个独立分数，始终并列呈现。
 - 综合分 `S = 0.40A + 0.45B + 0.15C`（默认；可选预设见 rubric），仅作从属参考。
 - 五级证据：L0=0，L1=25，L2=50，L3=75，L4=100，并受证据等级 E0–E4 封顶。
+- **C 复杂度成本口径**：OE 扣分覆盖模块数（module_count）、门禁数（gate_count）、单次验证耗时（verify_wall_sec）、指令面体量（instruction_chars）与 other；线索由 deepchecks 确定性给出、阈值在 config.json，不直接扣分，须五问/证据/反驳/独立审查；流程成本（改动命令数、测试壁钟、轮次、改动 Token）记入 ledger 的 process_cost。
 
 ## 运行模式
 
@@ -38,6 +39,6 @@ V3（已实现）：授权记录、计划校验、备份与回滚、授权范围
 V4（已实现）：教学日志与薄弱项、个性化解释深度建议、跨项目经验库、证据失效与增量复用、趋势与资源汇总。
 v0.3（已实现，I-1～I-12）：12 场景审计质量基准、完整度门禁、开放 P0 封顶、反驳记录、有界迭代终止（含 verify 回归优先）、仪器哈希防篡改（含 steps_hash/plan_hash）、规则来源引用、自审表、Agent 专项深化、分层视图、过度工程化候选、VERIFY 命令确认。
 v0.5（已实现，独立复核机制）：`auditkit review` 复核记录（评审人≠作者、独立只读上下文、pass/reject、复评 `re_review_of`）、复核发现自动回流 findings（新增/重开 + `found_by_review`/`reopen_history`）、`pass` 复核 `verified_findings` 关单（`closed_by_review`/`verified_by`/`verified_at`）、`validate` 关单门槛与回流校验（历史档案无 `review_gate` 仅告警）；复核记录纳入密钥泄漏扫描。
-v0.4（已实现，残余问题、模块化与回滚授权安全补丁）：回滚标签/清单路径穿越防护与符号链接校验；**回滚恢复旧文件与删除新增文件都逐路径校验有效授权 allowed_paths，无有效授权默认拒绝破坏性回滚，越权操作不执行并写入独立 rollback-scope-report.json，整快照恢复须显式 --authorize-full-restore --authorized-by**；备份内容级密钥扫描与脱敏副本（config/settings 内密钥默认不落盘、不参与自动回滚）；C 分证据 E1+ 已确认与 supports 结论绑定；bench 人工校准模板/汇总/一致率/严格门禁（无真实产物不得编造校准）；确定性工具按审计、评分、验收、验证、教学、基准拆分为 tools/auditlib/ 八个模块，tools/auditkit.py 仅保留薄入口与兼容导出；提供 .gitignore 与 tools/make_dist.py，正式分发排除 __pycache__/*.pyc/*.pyo 与运行态目录。
+v0.4（已实现，残余问题、模块化与回滚授权安全补丁）：回滚标签/清单路径穿越防护与符号链接校验；**回滚恢复旧文件与删除新增文件都逐路径校验有效授权 allowed_paths，无有效授权默认拒绝破坏性回滚，越权操作不执行并写入独立 rollback-scope-report.json，整快照恢复须显式 --authorize-full-restore --authorized-by**；备份内容级密钥扫描与脱敏副本（config/settings 内密钥默认不落盘、不参与自动回滚）；C 分证据 E1+ 已确认与 supports 结论绑定；bench 复核校准模板/汇总/一致率/严格门禁（无真实产物不得编造校准）；确定性工具按审计、评分、验收、验证、教学、基准拆分为 tools/auditlib/ 八个模块，tools/auditkit.py 仅保留薄入口与兼容导出；提供 .gitignore 与 tools/make_dist.py，正式分发排除 __pycache__/*.pyc/*.pyo 与运行态目录。
 
 v0.6（已实现，按需的可选专项，不计入 A/B/C）：`scan` 标记常见编码 Agent 指示/配置面（`.claude/`、CLAUDE.md、AGENTS.md、技能、钩子等）；`auditkit agentchecks` 只读输出 `agentchecks.json`——指令文件规模启发式线索、项目内 settings 的 allow/deny 摘要与宽泛 Bash allow 线索、hooks 引用脚本缺失、GitHub workflow 的 PR 触发文本线索与 CODEOWNERS 清单；`cues` 必须经审计员确认、五问与证据才能成为建议，不改主 rubric、三分数、完整度或既有轮次口径。吸收的是通用原则（硬约束落确定性执行点、验证能阻断、门禁受保护、独立复核换上下文），不是厂商产品专属配置。

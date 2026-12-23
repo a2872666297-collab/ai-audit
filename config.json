@@ -34,5 +34,14 @@
     "min_output_samples": 3,
     "max_output_samples": 5,
     "default_seed": 42
+  },
+  "complexity_cost": {
+    "note": "C 分复杂度成本口径的确定性线索阈值（启发式默认值，非行业标准，按实测校准）；线索不直接扣分，须经五问+证据+反驳后归入 OE 扣分并在条目里写 category",
+    "thresholds": {
+      "module_count": {"medium": 200, "heavy": 400},
+      "gate_count": {"medium": 10, "heavy": 20},
+      "verify_wall_sec": {"medium": 60, "heavy": 180},
+      "instruction_chars": {"medium": 30000, "heavy": 60000}
+    }
   }
 }

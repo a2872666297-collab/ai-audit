@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "description": "审计质量基准夹具：12 个验收场景。deterministic 断言由确定性阶段自动评估；judgment 断言需要对应的 audits/<slug>/ 评分产物（scoring/scores/findings/report），缺失时记为 pending。judgment 的准确率还须由具名复核人通过 bench --calibration-template / --calibration 对真实产物逐条校准；无人工校准时报告 calibrated=0、calibrated_pass_rate=null，不伪造准确率。",
+  "description": "审计质量基准夹具：12 个验收场景。deterministic 断言由确定性阶段自动评估；judgment 断言需要对应的 audits/<slug>/ 评分产物（scoring/scores/findings/report），缺失时记为 pending。judgment 的准确率还须由独立复核人（人类或独立只读 AI 复核代理均可，须署名并注明身份，不得由产出该批产物的作者自查）通过 bench --calibration-template / --calibration 对真实产物逐条校准；未提供校准文件时报告 calibrated=0、calibrated_pass_rate=null，不伪造准确率。",
   "cases": [
     {
       "id": "doc-rich-impl-missing",

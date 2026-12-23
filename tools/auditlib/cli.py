@@ -277,12 +277,12 @@ def build_parser() -> argparse.ArgumentParser:
     bg.add_argument("--list", action="store_true")
     bg.add_argument("--build", metavar="DIR")
     bg.add_argument("--run", metavar="DIR")
-    bg.add_argument("--calibration-template", metavar="FILE", help="生成 26 条判断断言的人工校准表模板")
+    bg.add_argument("--calibration-template", metavar="FILE", help="生成 26 条判断断言的复核校准表模板")
     p.add_argument("--state-home")
     p.add_argument("--only")
     p.add_argument("--report")
-    p.add_argument("--calibration", metavar="FILE", help="人工校准结果文件（仅与 --run 连用）")
-    p.add_argument("--require-calibrated", action="store_true", help="要求全部判断断言均有真实产物并经人工校准，否则退出码 1")
+    p.add_argument("--calibration", metavar="FILE", help="复核校准结果文件（仅与 --run 连用）")
+    p.add_argument("--require-calibrated", action="store_true", help="要求全部判断断言均有真实产物并经独立复核校准，否则退出码 1")
     p.set_defaults(func=cmd_bench)
 
     # ---- 开源发布：只读演练 → 干净 staging →（可选）新 git 仓库 ----
