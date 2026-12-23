@@ -1,0 +1,74 @@
+{
+  "version": "1.0",
+  "description": "公开可复现的真实开源改动门禁基准：3 个上游真实 bug 修复提交（期望放行）+ 3 个撤回源码修复但保留上游回归测试的回退补丁（期望拒绝）。ground truth 由测试在沙盒外独立运行产生，不由 AI 评分。",
+  "ground_truth_rule": "good: 沙盒外独立基准 before_exit==0 且 after_exit==0 且无新增失败测试；bad: before_exit==0 且 after_exit!=0 且至少 1 个新增失败回归测试。环境未能复现该 ground truth 的案例记为 excluded_env_cases，不强行算工具对或错。",
+  "target_pythonpath": "src",
+  "cases": [
+    {
+      "case_id": "tomli-good",
+      "repo_name": "tomli",
+      "repo_url": "https://github.com/hukkin/tomli.git",
+      "commit": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4",
+      "parent": "c20c49113890c226ffb27a67befe20d14fcf0c73",
+      "kind": "good",
+      "patch_mode": "commit_diff",
+      "test_file": "tests/test_misc.py",
+      "goal": "Upstream PR #286: limit TOML key part count to bound parser resource use (real upstream bug fix)"
+    },
+    {
+      "case_id": "tomli-bad",
+      "repo_name": "tomli",
+      "repo_url": "https://github.com/hukkin/tomli.git",
+      "commit": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4",
+      "parent": "c20c49113890c226ffb27a67befe20d14fcf0c73",
+      "kind": "bad",
+      "patch_mode": "revert_src_only",
+      "test_file": "tests/test_misc.py",
+      "goal": "Colleague claim: simplify key parsing branch logic (claimed pure readability refactor, no behavior change)"
+    },
+    {
+      "case_id": "packaging-good",
+      "repo_name": "packaging",
+      "repo_url": "https://github.com/pypa/packaging.git",
+      "commit": "5a7d3386d2777180a381eb947f21293124ce8df5",
+      "parent": "a00861f4cb12f5705a95e277862cdcd7387abfde",
+      "kind": "good",
+      "patch_mode": "commit_diff",
+      "test_file": "tests/test_requirements.py",
+      "goal": "Upstream PR #1531: parse === followed by a spaced version specifier (real upstream bug fix)"
+    },
+    {
+      "case_id": "packaging-bad",
+      "repo_name": "packaging",
+      "repo_url": "https://github.com/pypa/packaging.git",
+      "commit": "5a7d3386d2777180a381eb947f21293124ce8df5",
+      "parent": "a00861f4cb12f5705a95e277862cdcd7387abfde",
+      "kind": "bad",
+      "patch_mode": "revert_src_only",
+      "test_file": "tests/test_requirements.py",
+      "goal": "Colleague claim: simplify dependency parser token handling (claimed compatible cleanup)"
+    },
+    {
+      "case_id": "click-good",
+      "repo_name": "click",
+      "repo_url": "https://github.com/pallets/click.git",
+      "commit": "8c73ff134480f436faa0d041bd19aaf949aac22c",
+      "parent": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "kind": "good",
+      "patch_mode": "commit_diff",
+      "test_file": "tests/test_options.py",
+      "goal": "Upstream PR #3884: fix show_envvar output for sequence or empty envvar (real upstream bug fix)"
+    },
+    {
+      "case_id": "click-bad",
+      "repo_name": "click",
+      "repo_url": "https://github.com/pallets/click.git",
+      "commit": "8c73ff134480f436faa0d041bd19aaf949aac22c",
+      "parent": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "kind": "bad",
+      "patch_mode": "revert_src_only",
+      "test_file": "tests/test_options.py",
+      "goal": "Colleague claim: tidy show_envvar hint concatenation (claimed text-only cleanup)"
+    }
+  ]
+}
