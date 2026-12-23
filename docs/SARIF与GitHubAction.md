@@ -63,6 +63,26 @@ MCP 也已提供 `review_change_adjudicate` 与 `review_change_finalize` 两个�
 一个看似合法的 `artifactLocation`，路径原文只保留在消息里。`sarif --fail-on none` 仅导出；
 默认 `--fail-on error` 有 error 即退出码 1。
 
+## GitHub Code Scanning 的定位硬约束（真上传实测发现）
+
+SARIF 2.1.0 规范允许整次评审级的 result 没有 `locations`，但 GitHub Code Scanning 会因此
+**整份拒绝**上传（`locationFromSarifResult: expected at least one location`）。v1.12 的
+`upload-sarif: true` 自测曾实际触发该错误，随后为每条 result 补齐了 `physicalLocation`：
+
+- 有具体文件和行号的发现（如新增行密钥、越界路径、删测试文件）保留各自精确定位；
+- 沙盒回归、架构冲击、`BLOCKED`/`FAIL` 等无单一源码位置的发现，使用**本次改动首个合法
+  文件第 1 行**作评审级定位锚点，并同时写 `properties.locationAnchor = "review-level"`，
+  在消息里明确说明“锚点仅用于上传承载告警，不是缺陷精确位置”；原有 `logicalLocations` 保留；
+- 连合法改动路径都没有时退回仓库的 `README.md`；如果消费方仓库没有该文件，可用
+  `auditkit sarif ... --anchor-uri <仓库内真实存在的相对路径>` 指定；
+- 非法输入路径本身绝不当作 `artifactLocation`（只在消息里保留），避免把攻击者字符串当定位。
+
+因此 GitHub 上显示的锚点只表示“该评审级发现属于这次改动”，不声称问题就在第 1 行。
+本次公开自测（[run 51423682455](https://github.com/a2872666297-collab/ai-audit/actions/runs/51423682455)）
+的 `upload-sarif: true` 已接受分析：analysis `results_count=1` / `rules_count=1`、`error=""`，
+对应一条公开的 [Code Scanning alert #1](https://github.com/a2872666297-collab/ai-audit/security/code-scanning/1)
+（由“故意不跑测试”的自测 diff 产生的 `AIAUD009`；用于证明上传链路，不是当前代码真有该漏洞）。
+
 ## GitHub Action 用法
 
 仓库根目录 [`action.yml`](../action.yml) 是 composite Action：

@@ -11,6 +11,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "tools"))
+from auditlib.core import AuditError  # noqa: E402
 from auditlib.sarif import build_sarif, sarif_counts  # noqa: E402
 
 
@@ -106,6 +107,14 @@ class SarifTests(unittest.TestCase):
         doc = build_sarif(rec)
         rows = doc["runs"][0]["results"]
         self.assertTrue(any(r["ruleId"] == "AIAUD009" and r["level"] == "error" for r in rows), rows)
+        blocked = [r for r in rows if r["ruleId"] == "AIAUD009"][0]
+        # 无改动文件时的兜底物理锚点；真实上传可用 --anchor-uri 覆盖
+        self.assertEqual(blocked["locations"][0]["physicalLocation"]["artifactLocation"]["uri"], "README.md")
+        custom = build_sarif(rec, anchor_uri="docs/report.md")
+        self.assertEqual(custom["runs"][0]["results"][0]["locations"][0]["physicalLocation"]
+                         ["artifactLocation"]["uri"], "docs/report.md")
+        with self.assertRaises(AuditError):
+            build_sarif(rec, anchor_uri="../outside.md")
 
     def test_cli_writes_sarif_and_returns_gate_exit_code(self):
         from _cli_runner import run_cli_fast

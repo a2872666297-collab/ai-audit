@@ -41,6 +41,6 @@ jobs:
           slug: ai-audit-pr-${{ github.event.pull_request.number }}
           goal: "PR #${{ github.event.pull_request.number }}"
           author: github-pr
-          command: "python -m pytest -q -p no:cacheprovider tests/test_sarif.py tests/test_b_evaluation_binding.py tests/test_bridge_change_mcp.py"
+          command: "python -m pytest -q -o addopts=\"\" -p no:cacheprovider tests/test_sarif.py tests/test_b_evaluation_binding.py tests/test_bridge_change_mcp.py"
           timeout: "300"
           upload-sarif: "false"
