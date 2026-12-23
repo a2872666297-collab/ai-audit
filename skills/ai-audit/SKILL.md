@@ -74,6 +74,7 @@ metadata:
 
 读 collect 返回的 JSON（拿到 `cr_id`）：
 - `hard_blockers`：非空即存在硬阻断（路径非法/越界/新增行疑似密钥）；
+- `hard_checks.test_tampering` 与 `cues.test_tampering_count`：检测补丁是否删除了测试文件或净减少了测试用例定义/断言（防“改坏源码同时删改测试骗过沙盒”）。命中会阻断 `approve`；若确属合理删减过时测试，可在第 4 步 `judge.json` 里写非空 `"test_changes_justification"` 说明理由后放行（理由会公开写进报告）；
 - `cues`：如 `no_test_change`（改了代码没改测试）、`dependency_changes`（动了依赖清单）、`large_change_set`（规模过大）；
 - `summary.affected_tests_sample`：改动波及的已有测试文件。
 
@@ -100,7 +101,7 @@ metadata:
 - git 项目对比指定基线版本 → 加 `--baseline-ref <tag/commit>`。
 - 测试结果自动支持 JUnit XML（如果命令生成 `*.xml` JUnit 报告，如 `--junitxml=junit.xml` 或 Surefire）与 pytest/unittest/Jest/Vitest/Node `node --test`/Go `go test` 等文本格式，跨语言也能识别具体哪个测试新增失败。
 
-解读返回 JSON：退出码 `0` 且 `verify_passed=true` 才表示补丁打上、测试通过、无新增回归；退出码 `1` 表示发现回归/测试未全绿/补丁打不上，请读 `regressions`、`patch_error`、`test_result_formats`、`verify_warnings`、`before_exit_code`/`after_exit_code` 如实分析（如果改动前测试本身就挂且改动没新增失败，`regression_free` 会为 true，要如实区分；`verify_warnings` 有模糊匹配提示时要说明基线存在少量上下文偏差）。
+解读返回 JSON：退出码 `0` 且 `verify_passed=true` 才表示补丁打上、测试通过、无新增回归；退出码 `1` 表示发现回归/测试未全绿/补丁打不上，请读 `regressions`、`package_regressions`（Go 等语言新增的包级失败或 `[build failed]`）、`patch_error`、`test_result_formats`、`verify_warnings`、`before_exit_code`/`after_exit_code` 如实分析（如果改动前测试本身就挂且改动没新增失败，`regression_free` 会为 true，要如实区分；但 `after` 超时/崩溃或失败数多于基线时 `regression_free` 一定为 false；`verify_warnings` 里的性能提示只是非阻断参考，不是硬门禁）。
 
 ### 第 4 步：合并最终判定并生成报告
 
