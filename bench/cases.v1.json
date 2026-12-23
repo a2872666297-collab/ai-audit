@@ -428,7 +428,8 @@
           "id": "d1",
           "type": "glossary_status",
           "term": "Cross-Agent Continuation Protocol",
-          "expected": "project_custom"
+          "expected": null,
+          "note": "自定义术语不得进入通用术语库，故其在术语库中的状态必须为缺失（null）"
         },
         {
           "id": "d2",

@@ -13,7 +13,27 @@ from .core import (
     today_str,
 )
 
-GLOSSARY_STATUSES = {"industry_standard", "standard_spec", "common_practice", "project_custom", "design_proposal", "unverified"}
+GLOSSARY_STATUSES = {"industry_standard", "standard_spec", "common_practice"}
+
+GLOSSARY_SOURCE_MARKER = re.compile(
+    r"(https?://|doi:|arXiv:|IEEE|ISO/IEC|ISO\s+\d|NIST|OWASP|ISTQB|IETF|RFC\s+\d|CEBM|EU\s+AI\s+Act)",
+    re.IGNORECASE,
+)
+
+
+def _validate_sources(sources) -> list[str]:
+    """教学术语必须给出可核查的一手出处（标准/论文/官方文档链接）。"""
+    if not isinstance(sources, list) or not sources:
+        raise AuditError("术语条目必须在 sources 中提供至少一个可核查出处（标准/论文/官方文档链接）")
+    out = []
+    for s in sources:
+        if not isinstance(s, str) or len(s.strip()) < 12:
+            raise AuditError("sources 每项必须是可核查的具体出处字符串（标准编号、文献或 URL）")
+        item = s.strip()
+        if not GLOSSARY_SOURCE_MARKER.search(item):
+            raise AuditError(f"sources 出处缺少可核查标识（URL/DOI/标准编号/文献）：{item}")
+        out.append(item)
+    return out
 
 
 GLOSSARY_DEPTHS = {"deep", "brief"}
@@ -69,13 +89,11 @@ def cmd_glossary(args) -> int:
             raise AuditError("sources 必须是数组")
         status = entry.get("status")
         if status not in GLOSSARY_STATUSES:
-            raise AuditError("status 必须是: " + " / ".join(sorted(GLOSSARY_STATUSES)))
+            raise AuditError("status 只能是 AI 与工程化通用知识地位: " + " / ".join(sorted(GLOSSARY_STATUSES)))
         depth = entry.get("depth", "deep")
         if depth not in GLOSSARY_DEPTHS:
             raise AuditError("depth 必须是 deep 或 brief")
-        sources = entry.get("sources") or []
-        if status in {"standard_spec", "industry_standard"} and not sources:
-            raise AuditError(f"标准地位为 {status} 时必须在 sources 中提供来源依据")
+        sources = _validate_sources(entry.get("sources"))
         if any(str(t.get("en", "")).strip().lower() == entry["en"].strip().lower() for t in terms):
             raise AuditError(f"术语已存在: {entry['en']}；请先使用 glossary get/search")
         entry.setdefault("id", "T" + str(len(terms) + 1).zfill(3))

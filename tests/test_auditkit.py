@@ -533,23 +533,37 @@ class ToolIntegrationTests(unittest.TestCase):
         got = run_json(self.home, "glossary", "get", "--term", "Checkpoint")
         self.assertEqual(got["zh"], "检查点")
         self.assertTrue(str(got.get("ipa", "")).startswith("/"), "术语应带 IPA 音标")
+        self.assertTrue(got.get("sources"), "每条术语必须有可核查出处")
         found = run_json(self.home, "glossary", "search", "--query", "评测")
         self.assertGreaterEqual(found["count"], 1)
-        custom = run_json(self.home, "glossary", "get", "--term", "Cross-Agent Continuation Protocol")
-        self.assertEqual(custom["status"], "project_custom")
+        all_terms = [json.loads(l) for l in (self.home / "learning" / "glossary.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+        for t in all_terms:
+            self.assertIn(t.get("status"), {"industry_standard", "standard_spec", "common_practice"}, t.get("en"))
+            self.assertTrue(t.get("sources"), f"术语缺少出处: {t.get('en')}")
         bad = self.tmp / "badterm.json"
         bad.write_text(json.dumps({"en": "Foo Protocol", "zh": "福协议", "ipa": "/fuː/", "plain": "x", "technical": "x", "domain": "x",
                                    "purpose": "x", "scenarios": ["x"], "status": "industry_standard", "sources": []}, ensure_ascii=False), encoding="utf-8")
         proc = run_cli(self.home, "glossary", "add", "--entry", str(bad), expect=2)
         self.assertIn("sources", proc.stderr)
+        custom = self.tmp / "customterm.json"
+        custom.write_text(json.dumps({"en": "Custom Foo", "zh": "自定义福", "ipa": "/fuː/", "plain": "x", "technical": "x", "domain": "x",
+                                      "purpose": "x", "scenarios": ["x"], "status": "project_custom", "sources": ["NIST AI 100-1, https://doi.org/10.6028/NIST.AI.100-1"]}, ensure_ascii=False), encoding="utf-8")
+        proc_custom = run_cli(self.home, "glossary", "add", "--entry", str(custom), expect=2)
+        self.assertIn("status", proc_custom.stderr)
+        no_source = self.tmp / "nosource.json"
+        no_source.write_text(json.dumps({"en": "Foo Bar", "zh": "福吧", "ipa": "/fuː bɑː(r)/", "plain": "x", "technical": "x", "domain": "x",
+                                         "purpose": "x", "scenarios": ["x"], "status": "common_practice", "sources": ["某某说的"]}, ensure_ascii=False), encoding="utf-8")
+        proc_src = run_cli(self.home, "glossary", "add", "--entry", str(no_source), expect=2)
+        self.assertIn("sources", proc_src.stderr)
         no_ipa = self.tmp / "noipa.json"
         no_ipa.write_text(json.dumps({"en": "Foo Bar", "zh": "福吧", "plain": "x", "technical": "x", "domain": "x",
-                                      "purpose": "x", "scenarios": ["x"], "status": "design_proposal", "sources": []}, ensure_ascii=False), encoding="utf-8")
+                                      "purpose": "x", "scenarios": ["x"], "status": "common_practice", "sources": ["NIST AI 100-1, https://doi.org/10.6028/NIST.AI.100-1"]}, ensure_ascii=False), encoding="utf-8")
         proc_ipa = run_cli(self.home, "glossary", "add", "--entry", str(no_ipa), expect=2)
         self.assertIn("ipa", proc_ipa.stderr)
         good = self.tmp / "goodterm.json"
         good.write_text(json.dumps({"en": "Foo Continuation", "zh": "福接续", "ipa": "/fuː kənˌtɪnjuˈeɪʃn/", "plain": "x", "technical": "x", "domain": "x",
-                                    "purpose": "x", "scenarios": ["x"], "status": "design_proposal", "sources": [], "depth": "brief"}, ensure_ascii=False), encoding="utf-8")
+                                    "purpose": "x", "scenarios": ["x"], "status": "common_practice",
+                                    "sources": ["NIST AI 100-1, https://doi.org/10.6028/NIST.AI.100-1"], "depth": "brief"}, ensure_ascii=False), encoding="utf-8")
         added = json.loads(run_cli(self.home, "glossary", "add", "--entry", str(good)).stdout)
         self.assertTrue(added["added"].startswith("T"))
         run_cli(self.home, "glossary", "add", "--entry", str(good), expect=2)

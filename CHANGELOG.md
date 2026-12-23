@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v1.4.4 — 2026-12-23
+- 教学范围收紧为 AI 与工程化通用知识：AGENTS §8/§10/§12、`templates/lesson.md`、`templates/term.md`、`templates/report.md` §16、README、`docs/命令参考.md` 同步明确——严禁把本项目自定义概念、命名、分数体系或工具机制作为知识来教；每个专业术语必须给出可核查的一手出处。
+- `learning/glossary.jsonl` 移除 5 条 `project_custom` 条目（Cross-Agent Continuation Protocol、Run Bundle Manifest、Complexity Cost、Process Cost、Probe），剩余 30 条通用术语逐条补齐 NIST/IEEE/ISTQB/OWASP/OpenTelemetry/Anthropic/AWS/Oxford CEBM/arXiv 等一手出处。
+- `auditkit glossary add` 强制 `sources` 非空且含可核查标识，`status` 仅允许 `industry_standard`/`standard_spec`/`common_practice`；同步更新 `tests/test_auditkit.py` 术语规则测试。
+- `examples/lesson-01.md` 重写为 4 个通用概念（Guardrails、Prompt Injection、Human-in-the-Loop、Regression Testing），每节附可核查出处；审计工具与评分机制未改动。
+
 ## v1.4.3 — 2026-12-23
 - 课后课堂：新增 `templates/lesson.md`——先完成审计/优化汇报，再上课；只讲本次工作里真正出现、属于底层或最前沿的 2–4 个概念；一段一段、一个名词一个名词用平实的话讲，不做术语卡；英文术语首次出现标 IPA 音标，必要时配小表或简单字符图，可附 3–5 道自测题。
 - AGENTS §8 重写为“先汇报，再上课”；报告第 16 节只保留 1–2 句课堂预告与课程文件路径；§10 两层输出改为“简练汇报（保留术语）→ 课后课堂”。

@@ -22,7 +22,7 @@ ai-audit/
 ├── tools/auditkit.py              # 薄 CLI 入口 + 兼容导出
 ├── tools/auditlib/                # 模块化确定性实现（仅标准库，门面 + 子模块，全部 ≤400 行）
 ├── bench/cases.v1.json            # 12 个验收场景夹具与 26 条判断断言
-├── learning/glossary.jsonl        # 术语库（35 条）与 learning-log（教学日志）
+├── learning/glossary.jsonl        # 通用术语库（30 条，每条含可核查出处）与 learning-log（教学日志）
 ├── docs/                          # 架构设计报告、命令参考、实现记录、竞品学习报告
 ├── tests/                         # pytest/unittest 测试（125 项）
 ├── pytest.ini                     # testpaths=tests；并行（-n auto）与临时目录隔离
@@ -66,11 +66,11 @@ python tools/auditkit.py ledger --slug my-project --entry ledger-entry.json
 
 ## 术语与课后课堂（V4）
 
-- **先汇报，再上课**：报告只写审计结论、证据和发现；汇报完成后开“课后课堂”，只讲本次工作里真正出现、属于底层知识或最前沿知识的 2–4 个重要概念；命令名、参数、文件名等旁枝末节不讲。
-- 课堂按 `templates/lesson.md` 写：一段一段、一个名词一个名词地讲；每个英文术语首次出现标 IPA 音标，先用生活化的话说明白，再用使用者自己项目里的真实文件/数字/输出举例，必要时配小表或简单字符图，不做术语卡。课程存 `audits/<slug>/lessons/lesson-NN-<topic>.md`，示例见 `examples/lesson-01.md`。
-- **单词触发详解**：用户只发来一个术语名（例如只输入 `Multi-Agent`）或问“XX 的详细情况/怎么理解”，就直接按 `templates/term.md` 讲透：读音与字面（IPA）、一句话人话 + 生活类比、解决什么问题、典型使用场景、相近概念区别、在 AI/Agent/Harness 里的位置、在用户项目里怎么出现、什么时候不需要它/常见误区，必要时配简单图表与 2–3 道小自测。
-- 报告第 16 节只写“本次课后课堂讲哪几个概念 + 课程文件路径”，不堆术语卡。
-- 术语库 `learning/glossary.jsonl`（35 条，每条必须有 `en` / `ipa` / `zh` / `plain` 等字段）用于查词和跨项目复用：`glossary search --query 证据`、`glossary list`、`glossary get --term "Evidence Tier"`；`glossary add --entry term.json` 缺 `ipa` 会被拒绝。课后用 `teaching --slug <slug> --entry teaching.json` 记录本课概念、自测错题与薄弱项，`teaching --status` 看统计与建议深度。
+- **先汇报，再上课；只讲通用知识、术语必须有出处**：报告只写审计结论、证据和发现；汇报完成后开“课后课堂”，只讲本次工作里真正出现、属于底层知识或最前沿知识的 2–4 个 **AI 与工程化通用概念**。严禁把本项目自定义的概念、命名、分数体系或工具机制（如 A/B/C 三分数、E0–E4 具体分级、Probe、一次审完等）作为知识来教；每个专业术语必须给出可核查的一手出处（标准编号、正式论文、官方文档链接），无出处不讲。命令名、参数、文件名等旁枝末节不讲。
+- 课堂按 `templates/lesson.md` 写：一段一段、一个名词一个名词地讲；每个英文术语首次出现标 IPA 音标，先用生活化的话说明白，再用使用者自己项目里的真实文件/数字/输出举例，给出出处，必要时配小表或简单字符图，不做术语卡。课程存 `audits/<slug>/lessons/lesson-NN-<topic>.md`，示例见 `examples/lesson-01.md`（四个通用概念及出处）。
+- **单词触发详解**：用户只发来一个术语名（例如只输入 `Multi-Agent`）或问“XX 的详细情况/怎么理解”，就直接按 `templates/term.md` 讲透：读音与字面（IPA）、一句话人话 + 生活类比、解决什么问题、典型使用场景、相近概念区别、在 AI/Agent/Harness 里的位置、在用户项目里怎么出现、什么时候不需要它/常见误区、**可核查出处**，必要时配简单图表与 2–3 道小自测；若该词属项目自定义概念，说明它是内部机制而非通用知识，不按术语详解展开。
+- 报告第 16 节只写“本次课后课堂讲哪几个通用概念 + 课程文件路径”，不堆术语卡。
+- 术语库 `learning/glossary.jsonl`（30 条通用术语，每条必须有 `en` / `ipa` / `zh` / `plain` 与非空 `sources` 可核查出处）用于查词和跨项目复用：`glossary search --query 证据`、`glossary list`、`glossary get --term "Guardrails"`；`glossary add --entry term.json` 缺 `ipa`、缺出处、出处无标准/文献/URL 标识或标准地位为 `project_custom` 等自定义地位时会被拒绝。课后用 `teaching --slug <slug> --entry teaching.json` 记录本课概念、自测错题与薄弱项，`teaching --status` 看统计与建议深度。
 
 ## 运行测试
 
