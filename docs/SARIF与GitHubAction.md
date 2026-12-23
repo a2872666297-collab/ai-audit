@@ -128,3 +128,31 @@ permissions:
   `security-events: write`（fork PR 的只读 token 通常无法上传，但 job 仍会按规则裁决退出码失败）。
 - 建议将 Action 固定到发布 tag 或 commit SHA。语义层意见可在普通 PR 评论里由宿主 AI 另行附注，
   但不要让它改变这里的阻断退出码。
+
+## 本仓库对真实 PR 的正反自测与 `main` 分支保护
+
+本仓库的 [`.github/workflows/change-gate.yml`](../.github/workflows/change-gate.yml) 在每个
+`pull_request` 上通过 `uses: ./` 调用自己的 composite Action，沙盒里跑固定核心测试
+（`tests/test_sarif.py tests/test_b_evaluation_binding.py tests/test_bridge_change_mcp.py`）。它自动
+设置 `-o addopts=""`，因为本仓库 `pytest.ini` 默认带 `-n 8`，而该工作流只安装 `pytest`。第一次 PR
+运行没带这个覆盖，测试命令两端 `exit 4`；由于 after 没全绿，`adjudicate` 如实判 `BLOCKED` 而不是
+放行，修正后才 `PASS`——这也是对 fail-closed 行为的一次实际验证。
+
+- **绿灯真实 PR**：[PR #1](https://github.com/a2872666297-collab/ai-audit/pull/1) 的四矩阵 CI
+  [run 51424197806](https://github.com/a2872666297-collab/ai-audit/actions/runs/51424197806) 全部成功；
+  `change-gate` [run 51424197725](https://github.com/a2872666297-collab/ai-audit/actions/runs/51424197725)
+  日志显示 `verify_passed: true`、`status: PASS`、`AI-AUDIT deterministic verdict: PASS (exit 0)`，
+  且是在全绿后通过 squash merge 合入。
+- **故意回归的真实 PR**：[PR #2](https://github.com/a2872666297-collab/ai-audit/pull/2) 仅把
+  `AIAUD011` 的级别从 `note` 改成 `warning`，`change-gate`
+  [run 51424828763](https://github.com/a2872666297-collab/ai-audit/actions/runs/51424828763) 给出
+  `verify_passed: false`、`status: FAIL`、`verdict: reject`、退出码 1；GitHub 的
+  `mergeStateStatus` 为 `BLOCKED`。该 PR 随后带说明关闭、分支删除，未合并。
+- **`main` 分支保护（GitHub 实际配置）**：必须走 PR（`required_pull_request_reviews`，0 个强制
+  approve 但禁止直推）；`strict=true` 且必需检查为 `change-gate`、`test (ubuntu-latest, 3.12)`、
+  `test (ubuntu-latest, 3.14)`、`test (windows-latest, 3.12)`、`test (windows-latest, 3.14)`；
+  `enforce_admins=true`；禁止 force push / 删除分支；要求 linear history。GET
+  `repos/a2872666297-collab/ai-audit/branches/main/protection` 的响应可核对。
+
+这保护的是**本仓库**主分支上的 CI 裁决；消费方仓库必须给自己的分支设同等保护才会得到同样
+效果。GitHub 要求在 PR/分支上产生可定位的 Code Scanning 告警时，其 `physicalLocation` 也不可省。
