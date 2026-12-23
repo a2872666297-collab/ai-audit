@@ -39,6 +39,9 @@ def add_bridge_parsers(sub) -> None:
     v.add_argument("--print-commands", action="store_true", help="只展示确切命令与副本计划，不执行")
     v.add_argument("--approve-commands", action="store_true")
     v.add_argument("--approved-by", help="确认命令的用户/角色")
+    v.add_argument("--approve", metavar="CONFIRMER", help="一步确认执行沙盒回归并记录确认人（等价于 --approve-commands --approved-by，用户已同意时无需先单独跑 --print-commands）")
+    v.add_argument("--baseline-dir", help="显式指定改动前基线目录（非 git 项目推荐；before/after 均从该目录的临时副本构造）")
+    v.add_argument("--baseline-ref", help="git 项目指定用于对比的基线 ref/commit（默认取 --base 或 HEAD）")
     v.add_argument("--model-channel")
 
     f = rcs.add_parser("finalize", help="合并语义裁判结论与硬门禁校验，输出最终判定与 Markdown 报告")

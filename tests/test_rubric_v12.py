@@ -34,11 +34,8 @@ def make_home(tmp: Path) -> Path:
 
 
 def run_cli(home: Path, *args: str, expect: int = 0):
-    proc = subprocess.run([sys.executable, str(TOOL), "--home", str(home), *args],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-    assert proc.returncode == expect, f"cmd={args} rc={proc.returncode}\n{proc.stdout[:600]}\n{proc.stderr[:600]}"
-    return proc
+    from _cli_runner import run_cli_fast
+    return run_cli_fast(home, *args, expect=expect)
 
 
 class RubricV12Tests(unittest.TestCase):

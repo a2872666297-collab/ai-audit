@@ -14,7 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 
 
 TOOL_HOME = Path(__file__).resolve().parents[2]
@@ -98,8 +98,29 @@ def load_json(path: Path):
 
 
 def write_json(path: Path, obj) -> None:
+    """原子写入 JSON：先写同目录唯一临时文件，再 os.replace 原子替换，避免并发读到空文件或半截 JSON。"""
+    import time as _time
+    import uuid as _uuid
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    data = json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
+    tmp = path.parent / f".{path.name}.{os.getpid()}.{_uuid.uuid4().hex[:8]}.tmp"
+    try:
+        tmp.write_text(data, encoding="utf-8")
+        last_err = None
+        for _ in range(25):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError as exc:  # Windows 下读者短暂占用句柄时重试
+                last_err = exc
+                _time.sleep(0.02)
+        raise last_err or AuditError(f"写入 JSON 失败: {path}")
+    finally:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
 
 
 def read_text(path: Path, limit: int | None = None) -> str:

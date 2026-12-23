@@ -17,7 +17,7 @@ from .core import (
     now_iso, redact_text, slug_ok_or_raise, write_json,
 )
 from .audit_graph import cmd_graph, cmd_impact
-from .bridge_common import quiet_call, register_target, resolve_workspace_target, slug_for_target
+from .bridge_common import ensure_target_registered, interprocess_lock, quiet_call, resolve_workspace_target
 from .change_diff import collect_git_diff, parse_unified_diff
 from .change_patch import validate_diff_paths
 
@@ -153,84 +153,84 @@ def collect_change_review(home: Path, target_arg: str | None = None, slug_arg: s
     if sum(1 for x in exclusive if x) > 1:
         raise AuditError("--diff / --staged / --base / --proposal 四者只能选其一")
     target = resolve_workspace_target(target_arg)
-    slug = slug_for_target(home, target, slug_arg)
-    register_target(home, slug, target, "change_review")
+    slug = ensure_target_registered(home, target, slug_arg, "change_review")
 
-    cr_id = new_cr_id()
-    out_dir = cr_dir(home, slug)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    artifacts = {}
+    with interprocess_lock(home / "audits" / ".locks" / f"{slug}.cr.lock"):
+        cr_id = new_cr_id()
+        out_dir = cr_dir(home, slug)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        artifacts = {}
 
-    if proposal_file:
-        pp = Path(proposal_file).resolve()
-        if not pp.is_file():
-            raise AuditError(f"方案文件不存在: {pp}")
-        raw = pp.read_text(encoding="utf-8", errors="replace")
-        if len(raw.encode("utf-8")) > 500_000:
-            raise AuditError("方案文件超过 500KB，请提供剪裁后的方案说明")
-        red_prop, n_red = redact_text(raw)
-        prop_out = out_dir / f"{cr_id}.proposal.md"
-        prop_out.write_text(red_prop, encoding="utf-8")
-        artifacts["proposal_file"] = str(prop_out)
-        mode = "proposal"
-        source = {"kind": "proposal", "proposal_file": str(pp), "proposal_sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(), "redactions": n_red}
-        parsed = {"files": [], "files_count": 0, "lines_added": 0, "lines_removed": 0}
-        hard_checks, hard_blockers, cues = {"path_violations": [], "scope_violations": [], "secret_leaks": [], "secret_leak_count": 0}, [], {"no_test_change": False, "code_files_changed_count": 0, "test_files_changed_count": 0, "large_change_set": False, "dependency_changes": [], "binary_changes_count": 0}
-        proposal_info = {"chars": len(raw), "redactions": n_red}
-        source_meta = {}
-    else:
-        if diff_file:
-            dp = Path(diff_file).resolve()
-            if not dp.is_file():
-                raise AuditError(f"diff 文件不存在: {dp}")
-            diff_text = dp.read_text(encoding="utf-8", errors="replace")
-            source = {"kind": "file", "diff_file": str(dp), "staged": False, "base": None}
-            source_meta = {"mode": "diff_file"}
+        if proposal_file:
+            pp = Path(proposal_file).resolve()
+            if not pp.is_file():
+                raise AuditError(f"方案文件不存在: {pp}")
+            raw = pp.read_text(encoding="utf-8", errors="replace")
+            if len(raw.encode("utf-8")) > 500_000:
+                raise AuditError("方案文件超过 500KB，请提供剪裁后的方案说明")
+            red_prop, n_red = redact_text(raw)
+            prop_out = out_dir / f"{cr_id}.proposal.md"
+            prop_out.write_text(red_prop, encoding="utf-8")
+            artifacts["proposal_file"] = str(prop_out)
+            mode = "proposal"
+            source = {"kind": "proposal", "proposal_file": str(pp), "proposal_sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(), "redactions": n_red}
+            parsed = {"files": [], "files_count": 0, "lines_added": 0, "lines_removed": 0}
+            hard_checks, hard_blockers, cues = {"path_violations": [], "scope_violations": [], "secret_leaks": [], "secret_leak_count": 0}, [], {"no_test_change": False, "code_files_changed_count": 0, "test_files_changed_count": 0, "large_change_set": False, "dependency_changes": [], "binary_changes_count": 0}
+            proposal_info = {"chars": len(raw), "redactions": n_red}
+            source_meta = {}
         else:
-            diff_text, source_meta = collect_git_diff(target, staged=staged, base=base)
-            source = {"kind": "git", "diff_file": None, "staged": bool(staged), "base": base}
-        source["diff_sha256"] = hashlib.sha256(diff_text.encode("utf-8")).hexdigest()
-        parsed = parse_unified_diff(diff_text)
-        red_diff, _ = redact_text(diff_text)
-        diff_out = out_dir / f"{cr_id}.diff.patch"
-        diff_out.write_text(red_diff, encoding="utf-8")
-        artifacts["diff_preview"] = str(diff_out)
-        mode = "diff"
-        hard_checks, hard_blockers, cues = _deterministic_checks(parsed, allowed_paths)
-        proposal_info = None
+            if diff_file:
+                dp = Path(diff_file).resolve()
+                if not dp.is_file():
+                    raise AuditError(f"diff 文件不存在: {dp}")
+                diff_text = dp.read_text(encoding="utf-8", errors="replace")
+                source = {"kind": "file", "diff_file": str(dp), "staged": False, "base": None}
+                source_meta = {"mode": "diff_file"}
+            else:
+                diff_text, source_meta = collect_git_diff(target, staged=staged, base=base)
+                source = {"kind": "git", "diff_file": None, "staged": bool(staged), "base": base}
+            source["diff_sha256"] = hashlib.sha256(diff_text.encode("utf-8")).hexdigest()
+            parsed = parse_unified_diff(diff_text)
+            red_diff, _ = redact_text(diff_text)
+            diff_out = out_dir / f"{cr_id}.diff.patch"
+            diff_out.write_text(red_diff, encoding="utf-8")
+            artifacts["diff_preview"] = str(diff_out)
+            mode = "diff"
+            hard_checks, hard_blockers, cues = _deterministic_checks(parsed, allowed_paths)
+            proposal_info = None
 
-    affected_tests: list[str] = []
-    impact_note = ""
-    if mode == "diff" and parsed["files_count"]:
-        try:
-            quiet_call(cmd_graph, argparse.Namespace(home=str(home), slug=slug, target=str(target)))
-            changed_csv = ",".join(sorted({f["path"] for f in parsed["files"] if f.get("path")})[:100])
-            if changed_csv:
-                _, imp = quiet_call(cmd_impact, argparse.Namespace(home=str(home), slug=slug, changed=changed_csv))
-                if isinstance(imp, dict):
-                    affected_tests = imp.get("affected_tests") or []
-        except AuditError as exc:
-            impact_note = str(exc)
+        affected_tests: list[str] = []
+        impact_note = ""
+        if mode == "diff" and parsed["files_count"]:
+            try:
+                quiet_call(cmd_graph, argparse.Namespace(home=str(home), slug=slug, target=str(target)))
+                changed_csv = ",".join(sorted({f["path"] for f in parsed["files"] if f.get("path")})[:100])
+                if changed_csv:
+                    _, imp = quiet_call(cmd_impact, argparse.Namespace(home=str(home), slug=slug, changed=changed_csv))
+                    if isinstance(imp, dict):
+                        affected_tests = imp.get("affected_tests") or []
+            except AuditError as exc:
+                impact_note = str(exc)
 
-    rec = {
-        "schema": "change-review/v1", "cr_id": cr_id, "created_at": now_iso(), "updated_at": now_iso(),
-        "status": "collected", "mode": mode, "slug": slug, "target": str(target),
-        "author": author, "goal": goal or "", "allowed_paths": list(allowed_paths or []),
-        "source": source, "source_meta": source_meta,
-        "summary": {
-            "files_count": parsed["files_count"], "lines_added": parsed["lines_added"], "lines_removed": parsed["lines_removed"],
-            "code_files_changed_count": cues.get("code_files_changed_count"),
-            "test_files_changed_count": cues.get("test_files_changed_count"),
-            "affected_tests_count": len(affected_tests), "affected_tests_sample": affected_tests[:20],
-        },
-        "files": [{k: f.get(k) for k in ("path", "added", "removed", "is_new", "is_deleted", "is_binary")} for f in parsed["files"][:200]],
-        "proposal": proposal_info,
-        "hard_checks": hard_checks, "hard_blockers": hard_blockers, "cues": cues,
-        "impact_note": impact_note or None, "verify": None, "final": None,
-        "artifacts": artifacts,
-        "history": [{"at": now_iso(), "event": "collected", "mode": mode}],
-    }
-    save_review(home, slug, rec)
+        rec = {
+            "schema": "change-review/v1", "cr_id": cr_id, "created_at": now_iso(), "updated_at": now_iso(),
+            "status": "collected", "mode": mode, "slug": slug, "target": str(target),
+            "author": author, "goal": goal or "", "allowed_paths": list(allowed_paths or []),
+            "source": source, "source_meta": source_meta,
+            "summary": {
+                "files_count": parsed["files_count"], "lines_added": parsed["lines_added"], "lines_removed": parsed["lines_removed"],
+                "code_files_changed_count": cues.get("code_files_changed_count"),
+                "test_files_changed_count": cues.get("test_files_changed_count"),
+                "affected_tests_count": len(affected_tests), "affected_tests_sample": affected_tests[:20],
+            },
+            "files": [{k: f.get(k) for k in ("path", "added", "removed", "is_new", "is_deleted", "is_binary")} for f in parsed["files"][:200]],
+            "proposal": proposal_info,
+            "hard_checks": hard_checks, "hard_blockers": hard_blockers, "cues": cues,
+            "impact_note": impact_note or None, "verify": None, "final": None,
+            "artifacts": artifacts,
+            "history": [{"at": now_iso(), "event": "collected", "mode": mode}],
+        }
+        save_review(home, slug, rec)
     return rec
 
 

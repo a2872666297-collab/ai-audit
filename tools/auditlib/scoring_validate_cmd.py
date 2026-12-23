@@ -44,6 +44,11 @@ def cmd_validate(args) -> int:
     profile = load_json(profile_path) if profile_path.exists() else {}
     ev = _load_evidence(adir / "evidence.jsonl", errors, warnings)
     scores_file = load_json(adir / "scores.json")
+    from .core_util import _archive_rubric
+    eff_rubric, rb_info, rb_err = _archive_rubric(home, adir, scoring, scores_file)
+    if rb_err:
+        errors.append(rb_err)
+    rubric = eff_rubric
 
     # 0) 结构与冻结口径一致性：rubric 检查项/权重/版本、冻结验收准则/权重/哈希
     _validate_structure(scoring, rubric, acceptance, profile, errors)
@@ -179,7 +184,7 @@ def cmd_validate(args) -> int:
 
     valid = len(errors) == 0
     _sp = (scores_file.get("single_pass") or {}) if isinstance(scores_file, dict) else {}
-    print(json.dumps({"slug": slug, "valid": valid, "errors": errors, "warnings": warnings,
+    print(json.dumps({"slug": slug, "valid": valid, "errors": errors, "warnings": warnings, "rubric_basis": rb_info,
                       "single_pass": {"passed": _sp.get("passed"), "reasons": _sp.get("reasons") or []}},
                      ensure_ascii=False, indent=2))
     return 0 if valid else 1

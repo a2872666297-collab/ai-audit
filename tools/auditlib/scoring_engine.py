@@ -216,7 +216,12 @@ def cmd_score(args) -> int:
     slug = slug_ok_or_raise(args.slug)
     adir = audit_dir(home, slug)
     scoring = load_json(adir / "scoring.json")
-    rubric = load_json(home / "rubric" / "rubric.v1.json")
+    from .core_util import _archive_rubric
+    prior_path = adir / "scores.json"
+    prior_scores = load_json(prior_path) if prior_path.exists() else None
+    rubric, rb_info, rb_err = _archive_rubric(home, adir, scoring, prior_scores)
+    if rb_err:
+        raise AuditError(rb_err)
     findings_path = adir / "findings.json"
     findings_doc = load_json(findings_path) if findings_path.exists() else None
     ev_items = _load_evidence_lenient(adir / "evidence.jsonl")
@@ -224,7 +229,8 @@ def cmd_score(args) -> int:
     result = compute_scores(scoring, rubric, findings_doc, evidence=ev_map,
                             ctx={"deepchecks_present": (adir / "deepchecks.json").exists()})
     result["slug"] = slug
-    result["instrument"] = _instrument_hashes(home, adir)
+    result["instrument"] = _instrument_hashes(home, adir, rubric=rubric)
+    result["rubric_basis"] = rb_info
     write_json(adir / "scores.json", result)
     self_review = _build_self_review(home, adir, scoring, result, ev_items, findings_doc)
     write_json(adir / "self-review.json", self_review)

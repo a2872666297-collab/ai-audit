@@ -81,9 +81,61 @@ def load_registry(home: Path) -> dict:
     return {"version": 1, "targets": {}, "slugs": {}}
 
 
-def slug_for_target(home: Path, target: Path, requested: str | None = None) -> str:
-    """显式 slug 校验并防覆盖他项目；默认 slug = 目录名清洗 + 路径短哈希，冲突自动加序号。"""
-    reg = load_registry(home)
+@contextlib.contextmanager
+def interprocess_lock(lock_path: Path, timeout_sec: float = 60.0):
+    """跨进程互斥锁（Windows msvcrt / POSIX fcntl），用于 registry 与同 slug 共享产物并发保护。"""
+    import time as _time
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fh = None
+    locked = False
+    deadline = _time.time() + timeout_sec
+    try:
+        while not locked:
+            try:
+                if fh is None:
+                    fh = open(lock_path, "a+b")  # Windows 新建锁文件被杀软/索引瞬占时 PermissionError 纳入重试
+                if os.name == "nt":
+                    import msvcrt
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                locked = True
+            except PermissionError:
+                if fh is not None:
+                    try:
+                        fh.close()
+                    except OSError:
+                        pass
+                    fh = None
+                if _time.time() >= deadline:
+                    raise AuditError(f"获取并发锁超时（{timeout_sec}s）: {lock_path}")
+                _time.sleep(0.05)
+            except OSError:
+                if _time.time() >= deadline:
+                    raise AuditError(f"获取并发锁超时（{timeout_sec}s）: {lock_path}")
+                _time.sleep(0.05)
+        yield
+    finally:
+        try:
+            if locked and fh is not None:
+                try:
+                    if os.name == "nt":
+                        import msvcrt
+                        fh.seek(0)
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                    else:
+                        import fcntl
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                except OSError:
+                    pass
+        finally:
+            if fh is not None:
+                fh.close()
+
+
+def _pick_slug(reg: dict, target: Path, requested: str | None) -> str:
     tkey = norm_path_key(target)
     known = (reg.get("targets") or {}).get(tkey) or {}
     if known.get("slug"):
@@ -117,8 +169,12 @@ def slug_for_target(home: Path, target: Path, requested: str | None = None) -> s
         n += 1
 
 
-def register_target(home: Path, slug: str, target: Path, kind: str) -> None:
-    reg = load_registry(home)
+def slug_for_target(home: Path, target: Path, requested: str | None = None) -> str:
+    """只读挑选 slug（不写登记）；并发登记请用 ensure_target_registered。"""
+    return _pick_slug(load_registry(home), target, requested)
+
+
+def _register_locked(home: Path, reg: dict, slug: str, target: Path, kind: str) -> None:
     tkey = norm_path_key(target)
     now = now_iso()
     prev = reg["targets"].get(tkey) or {}
@@ -129,6 +185,21 @@ def register_target(home: Path, slug: str, target: Path, kind: str) -> None:
     reg["targets"][tkey] = rec
     reg["slugs"][slug] = tkey
     write_json(registry_path(home), reg)
+
+
+def ensure_target_registered(home: Path, target: Path, requested: str | None = None, kind: str = "precheck") -> str:
+    """在跨进程排他锁内原子完成「选 slug + 登记目标」，杜绝并发首次访问时的丢更新。"""
+    with interprocess_lock(home / "audits" / ".locks" / "registry.lock"):
+        reg = load_registry(home)
+        slug = _pick_slug(reg, target, requested)
+        _register_locked(home, reg, slug, target, kind)
+        return slug
+
+
+def register_target(home: Path, slug: str, target: Path, kind: str) -> None:
+    with interprocess_lock(home / "audits" / ".locks" / "registry.lock"):
+        reg = load_registry(home)
+        _register_locked(home, reg, slug, target, kind)
 
 
 def target_digest(target: Path) -> tuple[str, int]:

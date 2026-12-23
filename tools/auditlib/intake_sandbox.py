@@ -58,13 +58,13 @@ def sandbox_plan(record: dict, home: Path, timeout: int, pytest_workers: int) ->
         "bench_mode": "calibrated_baseline" if cal else "deterministic_bench_only_no_local_calibration_artifacts",
         "change": "复制仓库到系统临时目录并叠加目标 --home 的 learning/rubric 状态，仅在副本上应用候选变更；验证结束后删除整个临时目录",
         "steps": [
-            {"name": "pytest", "argv": [sys.executable, "-m", "pytest", "-q", "-n", str(pytest_workers)], "cwd": placeholder},
+            {"name": "pytest", "argv": [sys.executable, "-m", "pytest", "-q", "-x", "-n", str(pytest_workers), "--dist", "loadgroup"], "cwd": placeholder},
             {"name": "bench", "argv": _bench_plan_argv(Path(placeholder), cal), "cwd": placeholder},
         ],
         "timeout_sec_per_step": timeout,
-        "short_circuit": "pytest 未通过（非 0 退出码/超时/错误）时跳过 bench，直接判沙盒失败并将候选置为 rejected",
+        "short_circuit": "pytest 以 -x 运行（首个失败即停）且未通过（非 0 退出码/超时/错误）时跳过 bench，直接判沙盒失败并将候选置为 rejected",
         "approval_required": True,
-        "approval_hint": "向用户展示以上确切命令与副本隔离方式并取得同意后，加 --approve-commands --approved-by <确认人> 执行",
+        "approval_hint": "未同意先向用户展示命令与隔离方式；用户同意后直接加 --approve <确认人> 一步执行（或 --approve-commands --approved-by）",
     }
 
 
@@ -121,7 +121,7 @@ def _copy_sandbox_tree(home: Path, work: Path) -> dict:
     return {"code_source": str(TOOL_HOME), "state_overlay_from": str(home), "overlaid": overlaid}
 
 
-def run_sandbox(home: Path, record: dict, timeout: int = 300, pytest_workers: int = 8,
+def run_sandbox(home: Path, record: dict, timeout: int = 300, pytest_workers: int = 4,
                 print_commands: bool = False, approve_commands: bool = False,
                 approved_by: str | None = None, model_channel: str | None = None) -> int:
     if record.get("status") != "candidate":
@@ -132,7 +132,7 @@ def run_sandbox(home: Path, record: dict, timeout: int = 300, pytest_workers: in
         raise AuditError("候选 items 在核验后被改动；请先重新运行 auditkit intake check --id <id>")
 
     timeout = int(timeout or 300)
-    pytest_workers = max(1, min(int(pytest_workers or 4), 16))
+    pytest_workers = max(1, min(int(pytest_workers or 4), 8))
     if timeout <= 0:
         raise AuditError("--timeout 必须是正整数")
 
@@ -143,7 +143,7 @@ def run_sandbox(home: Path, record: dict, timeout: int = 300, pytest_workers: in
     if os.environ.get("AUDITKIT_INTAKE_SANDBOX") == "1":
         raise AuditError("禁止在 intake 沙盒内部嵌套启动新的沙盒（防递归保护）")
     if not approve_commands or not str(approved_by or "").strip():
-        raise AuditError("沙盒将运行候选验证命令：请先 --print-commands 展示命令并取得用户明确同意，再加 --approve-commands --approved-by <确认人> 执行")
+        raise AuditError("沙盒将运行候选验证命令（必须确认授权）：未同意请先 --print-commands 展示；用户已同意时直接用 --approve <确认人>（或 --approve-commands --approved-by <确认人>）一步执行")
 
     before_hashes = {rel: _sha_or_none(home / rel) for rel in _TRACKED_FILES}
     calibrated_bench = _bench_calibration_baseline_available(TOOL_HOME)
@@ -168,7 +168,7 @@ def run_sandbox(home: Path, record: dict, timeout: int = 300, pytest_workers: in
             env = {**os.environ, "PYTHONIOENCODING": "utf-8",
                    "PYTEST_XDIST_AUTO_NUM_WORKERS": str(pytest_workers),
                    "AUDITKIT_INTAKE_SANDBOX": "1"}
-            py_argv = [sys.executable, "-m", "pytest", "-q", "-n", str(pytest_workers)]
+            py_argv = [sys.executable, "-m", "pytest", "-q", "-x", "-n", str(pytest_workers), "--dist", "loadgroup"]
             py_step = _run_step("pytest", py_argv, work, timeout, env=env)
             steps.append(py_step)
             if py_step["status"] == "passed":

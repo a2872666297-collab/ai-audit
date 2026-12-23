@@ -43,7 +43,7 @@ def cmd_review_change(args) -> int:
         else:
             out["next"] = {
                 "verify_print": f"review-change verify --cr-id {rec['cr_id']} --command \"<测试命令>\" --print-commands",
-                "verify_run": f"review-change verify --cr-id {rec['cr_id']} --command \"<测试命令>\" --approve-commands --approved-by <用户确认人>",
+                "verify_run": f"review-change verify --cr-id {rec['cr_id']} --command \"<测试命令>\" --approve <用户确认人>",
                 "finalize": f"review-change finalize --cr-id {rec['cr_id']} --verdict <approve|revise|reject|insufficient_evidence> --assessment <judge.json> --reviewer <裁判者>",
             }
         print(json.dumps(out, ensure_ascii=False, indent=2))
@@ -51,9 +51,13 @@ def cmd_review_change(args) -> int:
 
     if act == "verify":
         slug, _ = resolve_cr_location(home, args.cr_id, args.slug)
+        from .core_util import _resolve_command_approval
+        _ok, _by = _resolve_command_approval(args)
         return run_review_verify(home, slug, args.cr_id, args.command, timeout=args.timeout,
-                                 print_commands=args.print_commands, approve_commands=args.approve_commands,
-                                 approved_by=args.approved_by, model_channel=args.model_channel)
+                                 print_commands=args.print_commands, approve_commands=_ok,
+                                 approved_by=_by, model_channel=args.model_channel,
+                                 baseline_dir=getattr(args, "baseline_dir", None),
+                                 baseline_ref=getattr(args, "baseline_ref", None))
 
     if act == "finalize":
         slug, _ = resolve_cr_location(home, args.cr_id, args.slug)

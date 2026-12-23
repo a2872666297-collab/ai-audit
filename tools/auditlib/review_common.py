@@ -40,7 +40,7 @@ def _norm_identity(value) -> str:
     s = str(value or "").strip().lower()
     if not s:
         return ""
-    return re.split(r"[（(\s]", s, 1)[0]
+    return re.split(r"[（(\s]", s, maxsplit=1)[0]
 
 
 def reviews_path(adir: Path) -> Path:

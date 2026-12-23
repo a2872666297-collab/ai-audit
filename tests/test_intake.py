@@ -4,15 +4,20 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
+
+import pytest
 
 HOME = Path(__file__).resolve().parent.parent
 TOOL = HOME / "tools" / "auditkit.py"
@@ -86,6 +91,11 @@ def _build_synthetic_self_audit(home: Path, tmp: Path):
     write(adir / "report.md", template)
     run_json(home, "baseline", "--slug", "ai-audit", "--target", str(home))
     run_json(home, "score", "--slug", "ai-audit")
+    # 构建期自检：夹具初始状态必须真实通过 validate，不依赖外部仓库实时档案是否处于审计中间态
+    import json as _json
+    vp = run_cli(home, "validate", "--slug", "ai-audit", expect=None)
+    vdoc = _json.loads(vp.stdout)
+    assert vdoc.get("valid") is True, f"synthetic self-audit fixture invalid at build: {vdoc.get('errors')}"
 
 
 def make_home(tmp: Path, with_self_audit: bool = False) -> Path:
@@ -101,29 +111,17 @@ def make_home(tmp: Path, with_self_audit: bool = False) -> Path:
         write(home / "learning" / "lessons.jsonl", "")
     shutil.copy(HOME / "config.json", home / "config.json")
     if with_self_audit:
-        src_adir = HOME / "audits" / "ai-audit"
-        adir = home / "audits" / "ai-audit"
-        if (src_adir / "scoring.json").is_file():
-            shutil.copytree(src_adir, adir)
-            for fn in ("profile.json", "scan.json"):
-                fp = adir / fn
-                if fp.is_file():
-                    doc = json.loads(fp.read_text(encoding="utf-8"))
-                    doc["target"] = str(home)
-                    fp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-        else:
-            _build_synthetic_self_audit(home, tmp)
+        _build_synthetic_self_audit(home, tmp)
     return home
 
 
-def run_cli(home: Path, *args: str, expect: int | None = 0, extra_env: dict | None = None):
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    if extra_env:
-        env.update(extra_env)
-    proc = subprocess.run(
-        [sys.executable, str(TOOL), "--home", str(home), *args],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
-    )
+def run_cli(home: Path, *args: str, expect: int | None = 0, extra_env: dict | None = None, in_process: bool = True):
+    from _cli_runner import run_cli_fast
+    if in_process:
+        return run_cli_fast(home, *args, expect=expect, extra_env=extra_env)
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", **(extra_env or {})}
+    proc = subprocess.run([sys.executable, str(TOOL), "--home", str(home), *args],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     if expect is not None:
         assert proc.returncode == expect, f"cmd={args} rc={proc.returncode}\nSTDOUT={proc.stdout[:1500]}\nSTDERR={proc.stderr[:1500]}"
     return proc
@@ -547,6 +545,7 @@ class IntakePatrolAndHygieneTests(unittest.TestCase):
             self.assertLessEqual(lines, 400, f"{fp.name} 超过 400 行: {lines}")
 
 
+@pytest.mark.xdist_group(name="intake_real_sandbox")
 @unittest.skipIf(IS_IN_SANDBOX, "沙盒内部跳过会嵌套启动沙盒的测试（由环境变量 AUDITKIT_INTAKE_SANDBOX 触发）")
 class IntakeRealSandboxEndToEndTests(unittest.TestCase):
     """真实临时副本沙盒测试：跑全量 pytest 与 bench --require-calibrated；不设 mock。"""
@@ -566,7 +565,7 @@ class IntakeRealSandboxEndToEndTests(unittest.TestCase):
         self.assertEqual(ing["status"], "candidate")
 
         sb = run_json(self.home, "intake", "sandbox", "--id", iid, "--timeout", "300",
-                      "--pytest-workers", "8", "--approve-commands", "--approved-by", "user-demo")
+                      "--pytest-workers", "4", "--approve", "user-demo")
         self.assertTrue(sb["sandbox_passed"], json.dumps(sb, ensure_ascii=False)[:1500])
         self.assertTrue(sb["target_unchanged"])
         self.assertTrue(sb["steps"][0]["status"] == "passed" and sb["steps"][1]["status"] == "passed")
@@ -606,14 +605,15 @@ class IntakeRealSandboxEndToEndTests(unittest.TestCase):
         self.assertEqual(ing["status"], "candidate", ing.get("errors"))
 
         proc = run_cli(self.home, "intake", "sandbox", "--id", iid, "--timeout", "300",
-                       "--pytest-workers", "8", "--approve-commands", "--approved-by", "user-demo", expect=1)
+                       "--pytest-workers", "4", "--approve", "user-demo", expect=1)
         sb = json.loads(proc.stdout)
         self.assertEqual(sb["status"], "rejected")
         self.assertFalse(sb["sandbox_passed"])
         self.assertEqual(sb["reject"]["stage"], "sandbox")
         self.assertEqual(sb["steps"][0]["name"], "pytest")
         self.assertEqual(sb["steps"][0]["status"], "failed")
-        self.assertEqual(sb["steps"][0]["exit_code"], 1)
+        # pytest 普通失败为 1；pytest-xdist 在 -x 遇首败中断（xdist.dsession.Interrupted）时按设计返回 2，均为失败非 0
+        self.assertIn(sb["steps"][0]["exit_code"], (1, 2), sb["steps"][0].get("stdout_tail"))
         self.assertEqual(sb["steps"][1]["status"], "skipped")
         self.assertTrue(sb["target_unchanged"])
         self.assertTrue(sb["sandbox_deleted"])

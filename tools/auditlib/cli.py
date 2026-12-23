@@ -217,6 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--print-commands", action="store_true", help="仅展示将执行的确切命令，不执行")
     p.add_argument("--approve-commands", action="store_true", help="用户已确认展示过的确切命令")
     p.add_argument("--approved-by", help="确认命令的用户/角色")
+    p.add_argument("--approve", metavar="CONFIRMER", help="一步确认执行并记录确认人（等价于 --approve-commands --approved-by）")
     p.add_argument("--model-channel", help="本次验证所用模型通道说明")
     p.add_argument("--accept-instrument-change", action="store_true", help="显式接受 rubric/验收标准哈希变化并继续对比")
     p.set_defaults(func=cmd_verify)
@@ -230,6 +231,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--print-commands", action="store_true", help="仅展示将改动的文件与命令，不执行")
     p.add_argument("--approve-commands", action="store_true", help="用户已确认展示过的改动与命令")
     p.add_argument("--approved-by", help="确认命令的用户/角色")
+    p.add_argument("--approve", metavar="CONFIRMER", help="一步确认执行并记录确认人（等价于 --approve-commands --approved-by）")
     p.add_argument("--model-channel", help="本次验证所用模型通道说明")
     p.set_defaults(func=cmd_probe)
 

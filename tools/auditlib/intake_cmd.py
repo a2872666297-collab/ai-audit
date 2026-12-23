@@ -129,9 +129,11 @@ def cmd_intake(args) -> int:
         return _cmd_check(home, args)
     if act == "sandbox":
         rec = load_record(home, args.id)
+        from .core_util import _resolve_command_approval
+        _ok, _by = _resolve_command_approval(args)
         return run_sandbox(home, rec, timeout=args.timeout, pytest_workers=args.pytest_workers,
-                           print_commands=args.print_commands, approve_commands=args.approve_commands,
-                           approved_by=args.approved_by, model_channel=args.model_channel)
+                           print_commands=args.print_commands, approve_commands=_ok,
+                           approved_by=_by, model_channel=args.model_channel)
     if act == "review":
         entry = load_json(Path(args.entry).resolve())
         return review_intake(home, args.id, entry)

@@ -1,6 +1,6 @@
 [project]
 name = "ai-audit"
-version = "1.4.1"
+version = "1.10.0"
 description = "AI 工程审计、优化与教学系统：证据驱动的只读审计、授权后最小改造、独立复核校准"
 requires-python = ">=3.12"
 license = { text = "MIT" }

@@ -30,72 +30,92 @@ def validate_diff_paths(parsed: dict) -> list[str]:
     return out
 
 
-def _apply_hunks(orig_text: str, f: dict, path_label: str) -> str:
+def _match_hunk_at(lines: list[str], start: int, hunk_lines: list, fuzz_max: int):
+    """返回 (context_mismatches, positions)；positions 为 [(tag, orig_idx_or_None, text)]。删除行 '-' 永不模糊放行。"""
+    idx = start
+    mm = 0
+    positions = []
+    for tag, t in hunk_lines:
+        if tag == "+":
+            positions.append((tag, None, t))
+            continue
+        if idx >= len(lines):
+            return None
+        if lines[idx] == t:
+            positions.append((tag, idx, lines[idx]))
+        else:
+            if tag == "-" or fuzz_max <= 0:
+                return None
+            mm += 1
+            if mm > fuzz_max:
+                return None
+            positions.append((tag, idx, lines[idx]))  # 上下文模糊时保留原文件真实行，不制造伪上下文
+        idx += 1
+    return mm, positions
+
+
+def _apply_hunks(orig_text: str, f: dict, path_label: str, allow_fuzz: bool = False) -> tuple[str, list[dict]]:
     lines = orig_text.splitlines()
     had_trailing_nl = orig_text.endswith("\n")
-    # 计算每个 hunk 相对于原文件的偏移
     new_lines: list[str] = []
-    cursor = 0  # 已复制到的原文件行索引（0 基）
-    search_offset_base = 0
+    cursor = 0
+    fuzz_records: list[dict] = []
     for h in f["hunks"]:
         expected = max(0, h["old_start"] - 1)
-        context_and_del = [t for tag, t in h["lines"] if tag in (" ", "-")]
-        ctx_len = len(context_and_del)
-
-        def matches_at(idx: int) -> bool:
-            if idx < 0 or idx + ctx_len > len(lines):
-                return False
-            k = 0
-            for tag, t in h["lines"]:
-                if tag == " ":
-                    if lines[idx + k] != t:
-                        return False
-                    k += 1
-                elif tag == "-":
-                    if lines[idx + k] != t:
-                        return False
-                    k += 1
-            return True
-
+        ctx_len = sum(1 for tag, _ in h["lines"] if tag in (" ", "-"))
         found = None
+        matched_pos = None
+        fuzz_mm = 0
+
         if ctx_len == 0:
             found = min(expected, len(lines))
-        elif matches_at(expected):
-            found = expected
+            matched_pos = [(tag, None, t) for tag, t in h["lines"] if tag == "+"]
         else:
-            # 在邻近范围查找唯一匹配位置（支持 git diff 多 hunk 顺序偏移）
-            candidates = []
-            lo = max(cursor, expected - 200)
-            hi = min(max(0, len(lines) - ctx_len), expected + 200)
-            for idx in range(lo, hi + 1):
-                if matches_at(idx):
-                    candidates.append(idx)
-            if len(candidates) == 1:
-                found = candidates[0]
-            elif len(candidates) > 1:
-                nearest = min(candidates, key=lambda x: (abs(x - expected), x))
-                found = nearest
-            elif cursor <= expected <= len(lines) and matches_at(min(expected, max(0, len(lines) - ctx_len))):
-                found = min(expected, max(0, len(lines) - ctx_len))
+            # 1) 精确匹配：期望位置或 ±200 行内偏移（原行为完全不变）
+            strict_cands = []
+            for idx in [expected] + list(range(max(cursor, expected - 200), min(max(0, len(lines) - ctx_len), expected + 200) + 1)):
+                if idx < cursor and idx != expected:
+                    continue
+                if 0 <= idx <= max(0, len(lines) - ctx_len):
+                    m = _match_hunk_at(lines, idx, h["lines"], 0)
+                    if m is not None:
+                        strict_cands.append((idx, m[1]))
+            if strict_cands:
+                found, matched_pos = min(strict_cands, key=lambda x: (abs(x[0] - expected), x[0]))
+            elif allow_fuzz:
+                # 2) 有限上下文模糊匹配（最多 2 行上下文不一致，删除行仍严格匹配），按不一致数与距离择优
+                fuzz_cands = []
+                lo = max(cursor, expected - 300)
+                hi = min(max(0, len(lines) - ctx_len), expected + 300)
+                for idx in range(lo, hi + 1):
+                    m = _match_hunk_at(lines, idx, h["lines"], 2)
+                    if m is not None:
+                        fuzz_cands.append((m[0], abs(idx - expected), idx, m[1]))
+                if fuzz_cands:
+                    best = min(fuzz_cands, key=lambda x: (x[0], x[1], x[2]))
+                    fuzz_mm, found, matched_pos = best[0], best[2], best[3]
 
-        if found is None:
+        if found is None or matched_pos is None:
             raise AuditError(f"补丁上下文与目标文件不匹配，拒绝强行应用: {path_label} (hunk 原行 {h['old_start']})")
         if found < cursor:
             raise AuditError(f"补丁 hunk 顺序重叠，拒绝应用: {path_label}")
 
         new_lines.extend(lines[cursor:found])
         cursor = found
-        for tag, t in h["lines"]:
-            if tag == " ":
+        for tag, orig_idx, t in matched_pos:
+            if tag == "+":
                 new_lines.append(t)
-                cursor += 1
+            elif tag == " ":
+                new_lines.append(lines[orig_idx])
+                cursor = orig_idx + 1
             elif tag == "-":
-                cursor += 1
-            elif tag == "+":
-                new_lines.append(t)
+                cursor = orig_idx + 1
+        if fuzz_mm:
+            fuzz_records.append({"path": path_label, "old_start": h["old_start"],
+                                 "context_mismatches": fuzz_mm, "matched_offset": found - expected})
     new_lines.extend(lines[cursor:])
     out = "\n".join(new_lines) + ("\n" if had_trailing_nl and new_lines else "")
-    return out
+    return out, fuzz_records
 
 
 def _reverse_parsed(parsed: dict) -> dict:
@@ -131,7 +151,7 @@ def _reverse_parsed(parsed: dict) -> dict:
             "lines_added": parsed.get("lines_removed", 0), "lines_removed": parsed.get("lines_added", 0)}
 
 
-def apply_unified_diff_to_tree(root: Path, diff_text: str, reverse: bool = False) -> dict:
+def apply_unified_diff_to_tree(root: Path, diff_text: str, reverse: bool = False, allow_fuzz: bool = False) -> dict:
     parsed = parse_unified_diff(diff_text)
     if reverse:
         parsed = _reverse_parsed(parsed)
@@ -143,6 +163,7 @@ def apply_unified_diff_to_tree(root: Path, diff_text: str, reverse: bool = False
 
     changed: list[str] = []
     skipped_binary = 0
+    fuzz_hunks: list[dict] = []
     for f in parsed["files"]:
         rel = f["path"]
         old_rel = f.get("old_path") or rel
@@ -169,14 +190,17 @@ def apply_unified_diff_to_tree(root: Path, diff_text: str, reverse: bool = False
 
         if f.get("is_deleted"):
             if f["hunks"]:
-                _apply_hunks(orig_text, f, rel)  # 先校验上下文一致，不匹配则报错而不误删
+                _, fr = _apply_hunks(orig_text, f, rel, allow_fuzz=allow_fuzz)
+                fuzz_hunks.extend(fr)
             src.unlink()
             changed.append(rel)
             continue
 
-        patched = _apply_hunks(orig_text, f, rel)
+        patched, fr = _apply_hunks(orig_text, f, rel, allow_fuzz=allow_fuzz)
+        fuzz_hunks.extend(fr)
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(patched, encoding="utf-8")
         changed.append(rel)
 
-    return {"applied_files": changed, "applied_count": len(changed), "binary_skipped": skipped_binary}
+    return {"applied_files": changed, "applied_count": len(changed), "binary_skipped": skipped_binary,
+            "fuzz_count": len(fuzz_hunks), "fuzz_hunks": fuzz_hunks[:20]}

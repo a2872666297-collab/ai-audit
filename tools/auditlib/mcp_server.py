@@ -74,7 +74,7 @@ TOOLS = [
     },
     {
         "name": "start_change_verify",
-        "description": "异步启动沙盒回归测试（后台工作进程在系统临时目录 before/after 两份副本分别跑 command 并对比新增失败测试与新增上帝文件/循环依赖；立即返回 job_id 不阻塞会话，跑完自动删除副本、不碰目标项目）。强制要求 approved_by：调用前必须已在对话里向用户展示确切 command 并取得用户明确同意。",
+        "description": "异步启动沙盒回归测试（后台工作进程在系统临时目录 before/after 两份副本分别跑 command 并对比新增失败测试与新增上帝文件/循环依赖；立即返回 job_id 不阻塞会话，跑完自动删除副本、不碰目标项目）。强制要求 approved_by：调用前必须已获得用户对这条确切 command 的明确同意（在对话回复中向用户展示该命令与临时副本隔离说明即可，无需额外工具往返）。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -83,6 +83,8 @@ TOOLS = [
                 "approved_by": {"type": "string", "description": "明确同意这条确切命令的用户/角色标识（非空，必填）"},
                 "slug": {"type": "string"},
                 "timeout": {"type": "integer", "minimum": 5, "maximum": 1200, "default": 180},
+                "baseline_dir": {"type": "string", "description": "可选：显式指定改动前基线目录（非 git 项目推荐）"},
+                "baseline_ref": {"type": "string", "description": "可选：git 项目基线 ref/commit（默认 HEAD 或 --base）"},
             },
             "required": ["cr_id", "command", "approved_by"],
             "additionalProperties": False,
@@ -158,7 +160,8 @@ def call_tool(name: str, arguments: dict, home: Path) -> dict:
 
     if name == "start_change_verify":
         return start_verify_job(home, args.get("cr_id"), args.get("command"), args.get("approved_by"),
-                                slug=args.get("slug"), timeout=int(args.get("timeout") or 180))
+                                slug=args.get("slug"), timeout=int(args.get("timeout") or 180),
+                                baseline_dir=args.get("baseline_dir"), baseline_ref=args.get("baseline_ref"))
     if name == "poll_job":
         return read_job(home, args.get("job_id"))
     raise AuditError(f"未知 MCP 工具: {name}")

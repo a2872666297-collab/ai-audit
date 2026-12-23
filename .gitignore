@@ -26,3 +26,6 @@ bench_work/
 learning/learning-log.*
 learning/lessons.jsonl
 learning/intake/
+
+# 本机 Agent 工作记忆与运行态（不进仓库/公开包）
+.workbuddy/

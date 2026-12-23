@@ -8,9 +8,9 @@ import hashlib
 import io
 import json
 import os
-import re
 import shlex
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -25,38 +25,66 @@ from .audit_graph import build_import_graph
 from .bridge_common import find_import_cycles
 from .change_patch import apply_unified_diff_to_tree
 from .change_review_core import load_review, re_collect_diff_text, save_review
+from .change_test_results import combine_step_result, xml_fingerprints
 from .verification_probe import _copy_for_probe
+
+
+def _split_command(command: str) -> list[str]:
+    s = str(command or "").strip()
+    if not s:
+        return []
+    try:
+        lex = shlex.shlex(s, posix=True)
+        lex.whitespace_split = True
+        lex.escape = ""  # 保留 Windows 路径中的反斜杠（如 C:\tools\pytest.exe）
+        return list(lex)
+    except ValueError as exc:
+        raise AuditError(f"--command 解析失败: {exc}")
+
+
+def _rmtree_force(path: Path) -> None:
+    def _onerr(func, p, _):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+        except OSError:
+            pass
+        func(p)
+    if path.exists():
+        shutil.rmtree(path, onerror=_onerr)
 
 
 def _exec_cmd(argv: list[str], cwd: Path, timeout: int) -> dict:
     t0 = time.time()
+    run_argv = list(argv)
+    if run_argv and os.name == "nt":
+        resolved = shutil.which(run_argv[0])
+        if resolved:
+            run_argv[0] = resolved
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+    base = {"command_run": run_argv}
     try:
-        proc = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+        proc = subprocess.run(run_argv, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=timeout, env=env)
         full_out = (proc.stdout or "") + "\n" + (proc.stderr or "")
         out_t, _ = redact_text((proc.stdout or "")[-1500:])
         err_t, _ = redact_text((proc.stderr or "")[-1500:])
-        return {"status": "passed" if proc.returncode == 0 else "failed", "exit_code": proc.returncode,
+        return {**base, "status": "passed" if proc.returncode == 0 else "failed", "exit_code": proc.returncode,
                 "duration_ms": int((time.time() - t0) * 1000), "stdout_tail": out_t, "stderr_tail": err_t,
                 "_full_text": full_out}
     except subprocess.TimeoutExpired:
-        return {"status": "timeout", "exit_code": None, "duration_ms": int((time.time() - t0) * 1000),
+        return {**base, "status": "timeout", "exit_code": None, "duration_ms": int((time.time() - t0) * 1000),
                 "stdout_tail": "", "stderr_tail": f"超时（>{timeout}s）", "_full_text": ""}
     except (FileNotFoundError, OSError) as exc:
-        return {"status": "error", "exit_code": None, "duration_ms": int((time.time() - t0) * 1000),
+        return {**base, "status": "error", "exit_code": None, "duration_ms": int((time.time() - t0) * 1000),
                 "stdout_tail": "", "stderr_tail": str(exc), "_full_text": ""}
 
 
-def _parse_failures(text: str) -> tuple[set[str], int | None]:
-    ids: set[str] = set()
-    for m in re.finditer(r"(?m)^FAILED\s+([^\s]+)", text):
-        ids.add(m.group(1))
-    for m in re.finditer(r"(?m)^(?:FAIL|ERROR):\s+([^\s]+)", text):
-        ids.add(m.group(1))
-    counts = [int(m.group(1)) for m in re.finditer(r"(\d+)\s+failed\b", text)]
-    fail_count = max(counts) if counts else (len(ids) if ids else (0 if " passed" in text else None))
-    return ids, fail_count
+def _run_and_measure(argv: list[str], root: Path, timeout: int) -> tuple[dict, dict]:
+    fp_before = xml_fingerprints(root)
+    step = _exec_cmd(argv, root, timeout)
+    res = combine_step_result(step["_full_text"], step.get("exit_code"), root, fp_before)
+    step["test_formats"] = res["formats"]
+    return step, res
 
 
 def _arch_metrics(root: Path) -> dict:
@@ -103,9 +131,7 @@ def _extract_git_ref(target: Path, ref: str, dst: Path, max_files: int = 10000, 
             if not rel:
                 continue
             safe_relative_path(rel, "git archive 成员路径")
-            if member.isdir():
-                continue
-            if not member.isfile():
+            if member.isdir() or not member.isfile():
                 continue  # 不解压符号链接/设备等特殊条目
             count += 1
             if count > max_files:
@@ -121,42 +147,102 @@ def _extract_git_ref(target: Path, ref: str, dst: Path, max_files: int = 10000, 
     return {"ref": ref, "files": count, "bytes": total}
 
 
-def _baseline_kind(source: dict) -> str:
-    if source.get("kind") == "git":
-        ref = source.get("base") or "HEAD"
-        return f"git_archive:{ref}"
-    return "reverse_patch_on_worktree_copy"
+def _prepare_baselines(target: Path, source: dict, diff_text: str, tmp: Path,
+                       baseline_dir: str | None, baseline_ref: str | None) -> tuple[Path, Path, str, dict, str | None, dict | None]:
+    """构造 before 与 after（after 恒等于 before + 补丁），返回 (before, after, baseline_kind, baseline_info, patch_error, apply_info)。"""
+    before_dir = tmp / "before"
+    after_dir = tmp / "after"
+    b_info: dict = {}
+    patch_error = None
+    apply_info = None
+
+    if baseline_dir:
+        bpath = Path(baseline_dir).resolve()
+        if not bpath.is_dir():
+            return before_dir, after_dir, "explicit_baseline_dir", {}, f"--baseline-dir 不存在或不是目录: {bpath}", None
+        _copy_for_probe(bpath, before_dir)
+        b_info = {"baseline_dir": str(bpath), "baseline_digest": walk_and_hash(bpath)[1]}
+        kind = "explicit_baseline_dir"
+    elif source.get("kind") == "git" or baseline_ref:
+        ref = baseline_ref or source.get("base") or "HEAD"
+        try:
+            b_info = _extract_git_ref(target, ref, before_dir)
+            kind = f"git_archive:{ref}"
+        except AuditError as exc:
+            return before_dir, after_dir, f"git_archive:{ref}", {}, str(exc), None
+    else:
+        # 外部 diff：自动识别当前工作区处于「已含改动」还是「干净改前」状态；失败不伪造基线
+        orig_copy = tmp / "orig"
+        _copy_for_probe(target, orig_copy)
+        kind = "external_diff_auto"
+        detected = False
+        try:
+            _copy_for_probe(orig_copy, before_dir)
+            r_info = apply_unified_diff_to_tree(before_dir, diff_text, reverse=True, allow_fuzz=True)
+            b_info = {"worktree_state": "contains_changes", "reverse_apply": r_info}
+            detected = True
+        except AuditError as exc_rev:
+            _rmtree_force(before_dir)
+            try:
+                probe_after = tmp / "probe_after"
+                _copy_for_probe(orig_copy, probe_after)
+                apply_unified_diff_to_tree(probe_after, diff_text, reverse=False, allow_fuzz=True)
+                _rmtree_force(probe_after)
+                _copy_for_probe(orig_copy, before_dir)
+                b_info = {"worktree_state": "clean_base"}
+                detected = True
+            except AuditError as exc_fwd:
+                patch_error = (f"外部 diff 既无法反向还原当前目录副本（{str(exc_rev)[:160]}），也无法在干净副本上正向应用"
+                               f"（{str(exc_fwd)[:160]}）。请用 --baseline-dir 指定改动前的基线目录。")
+        if not detected and patch_error is None:
+            patch_error = "未能构造外部 diff 的基线"
+
+    if patch_error is None:
+        shutil.copytree(before_dir, after_dir)
+        try:
+            apply_info = apply_unified_diff_to_tree(after_dir, diff_text, reverse=False, allow_fuzz=True)
+            b_info["patch_fuzz_count"] = (b_info.get("reverse_apply") or {}).get("fuzz_count", 0) + apply_info.get("fuzz_count", 0)
+        except AuditError as exc:
+            patch_error = f"补丁无法应用到基线副本 after: {exc}"
+    return before_dir, after_dir, kind, b_info, patch_error, apply_info
+
+
+def _baseline_label(source: dict, baseline_dir: str | None, baseline_ref: str | None) -> str:
+    if baseline_dir:
+        return "explicit_baseline_dir"
+    if source.get("kind") == "git" or baseline_ref:
+        return f"git_archive:{baseline_ref or source.get('base') or 'HEAD'}"
+    return "external_diff_auto"
 
 
 def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: int = 180,
                       print_commands: bool = False, approve_commands: bool = False,
-                      approved_by: str | None = None, model_channel: str | None = None) -> int:
+                      approved_by: str | None = None, model_channel: str | None = None,
+                      baseline_dir: str | None = None, baseline_ref: str | None = None) -> int:
     rec = load_review(home, slug, cr_id)
     if rec.get("mode") != "diff":
         raise AuditError("方案评审（proposal）没有可打补丁的代码 diff，不能跑沙盒回归；请用 review-change finalize 做方案裁判")
     target = Path(rec["target"]).resolve()
     if not target.is_dir():
         raise AuditError(f"目标目录已不存在: {target}")
-    try:
-        argv = shlex.split(str(command or "").strip(), posix=True)
-    except ValueError as exc:
-        raise AuditError(f"--command 解析失败: {exc}")
+    argv = _split_command(command)
     if not argv:
         raise AuditError("沙盒验证必须提供非空 --command（按参数拆分，不经 shell 执行）")
     timeout = max(5, min(int(timeout or 180), 1200))
-
-    baseline_kind = _baseline_kind(rec.get("source") or {})
+    baseline_label = _baseline_label(rec.get("source") or {}, baseline_dir, baseline_ref)
     plan = {
         "cr_id": cr_id, "slug": slug, "target": str(target), "command": argv, "timeout_sec_per_run": timeout,
-        "baseline_source": baseline_kind,
-        "sandbox_plan": "在系统临时目录构造真正的改动前基线副本（git 来源用 git archive 导出基线 commit；外部 diff 用反向打补丁还原）与打补丁后的 after 副本，分别执行上述命令并对比新增失败测试；结束后删除整个临时目录，目标工作区不被写入",
+        "baseline_source": baseline_label,
+        "sandbox_plan": ("在系统临时目录构造真正的改动前基线副本 before（策略：" + baseline_label + "；after 恒由 before+补丁构造）分别执行命令，"
+                         "用 JUnit XML + 多语言文本解析对比新增失败测试并检测架构冲击；结束后删除整个临时目录，目标工作区不被写入"),
         "approval_required": True, "executed": False,
+        "one_step_approval_hint": f"--approve <确认人>（一步确认并执行，无需先单独跑 --print-commands）",
     }
     if print_commands:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return 0
     if not approve_commands or not str(approved_by or "").strip():
-        raise AuditError("沙盒回归会执行目标项目测试命令：请先 --print-commands 展示确切命令并取得用户同意，再加 --approve-commands --approved-by <确认人>")
+        raise AuditError("沙盒回归必须确认授权后执行测试命令：未获同意时请先用 --print-commands 展示；用户已同意时用 --approve <确认人>（或 --approve-commands --approved-by <确认人>）一步执行")
 
     diff_text = re_collect_diff_text(target, rec.get("source") or {})
     cur_sha = hashlib.sha256(diff_text.encode("utf-8")).hexdigest()
@@ -164,57 +250,41 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
         raise AuditError("工作区 diff 在 collect 后已经变化（sha256 不一致）；请重新 review-change collect 后再验证，避免审的不是测的")
 
     before_digest = walk_and_hash(target)[1]
+    base_dir_digest_before = walk_and_hash(Path(baseline_dir).resolve())[1] if baseline_dir and Path(baseline_dir).resolve().is_dir() else None
     t0 = time.time()
     started_at = now_iso()
-    tmp = Path(tempfile.mkdtemp(prefix="ai-cr-verify-"))
-    before_dir = tmp / "before"
-    after_dir = tmp / "after"
+    tmp_parent = os.environ.get("AI_AUDIT_CR_TMP_ROOT")
+    tmp = Path(tempfile.mkdtemp(prefix="ai-cr-verify-", dir=tmp_parent if tmp_parent and Path(tmp_parent).is_dir() else None))
     patch_error = None
     apply_info = None
-    baseline_info = None
-    b_step = None
-    a_step = None
+    baseline_info: dict = {}
+    b_step = a_step = None
+    b_res = a_res = None
     arch_before = arch_after = None
+    baseline_kind = baseline_label
 
     try:
-        source = rec.get("source") or {}
-        if source.get("kind") == "git":
-            # git 来源：before 是基线 commit 的纯净树，after = before + 补丁（含新建未跟踪文件）
-            base_ref = source.get("base") or "HEAD"
-            baseline_info = _extract_git_ref(target, base_ref, before_dir)
-            shutil.copytree(before_dir, after_dir)
-            try:
-                apply_info = apply_unified_diff_to_tree(after_dir, diff_text)
-            except AuditError as exc:
-                patch_error = str(exc)
-        else:
-            # 外部 diff 文件：当前目录视为 after，before 通过反向打补丁还原（还原失败则不伪造基线）
-            _copy_for_probe(target, after_dir)
-            _copy_for_probe(target, before_dir)
-            try:
-                apply_info = apply_unified_diff_to_tree(before_dir, diff_text, reverse=True)
-                baseline_info = {"reverse_patch_applied": True}
-            except AuditError as exc:
-                patch_error = f"外部 diff 无法在当前目录副本上反向还原基线（请改用 git 仓库或确认 diff 对应当前工作区）：{exc}"
-
+        before_dir, after_dir, baseline_kind, baseline_info, patch_error, apply_info = _prepare_baselines(
+            target, rec.get("source") or {}, diff_text, tmp, baseline_dir, baseline_ref)
         if patch_error is None:
             arch_before = _arch_metrics(before_dir)
-            b_step = _exec_cmd(argv, before_dir, timeout)
+            b_step, b_res = _run_and_measure(argv, before_dir, timeout)
             arch_after = _arch_metrics(after_dir)
-            a_step = _exec_cmd(argv, after_dir, timeout)
+            a_step, a_res = _run_and_measure(argv, after_dir, timeout)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        _rmtree_force(tmp)
 
     after_digest = walk_and_hash(target)[1]
-    target_unchanged = before_digest == after_digest
+    base_dir_unchanged = True if base_dir_digest_before is None else (base_dir_digest_before == walk_and_hash(Path(baseline_dir).resolve())[1])
+    target_unchanged = (before_digest == after_digest) and base_dir_unchanged
     sandbox_deleted = not tmp.exists()
 
     regressions: list[str] = []
     fixed: list[str] = []
     regression_free = False
     ran_after = a_step is not None
-    b_ids, b_cnt = _parse_failures(b_step["_full_text"]) if b_step else (set(), None)
-    a_ids, a_cnt = _parse_failures(a_step["_full_text"]) if a_step else (set(), None)
+    b_ids, b_cnt = (b_res or {}).get("failed_ids", set()), (b_res or {}).get("fail_count")
+    a_ids, a_cnt = (a_res or {}).get("failed_ids", set()), (a_res or {}).get("fail_count")
     if b_step and a_step:
         if b_ids or a_ids:
             regressions = sorted(a_ids - b_ids)
@@ -223,9 +293,16 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
         else:
             cnt_worse = b_cnt is not None and a_cnt is not None and a_cnt > b_cnt
             regression_free = not (b_step["exit_code"] == 0 and a_step["exit_code"] != 0) and not cnt_worse
+            if not regression_free:
+                regressions = [f"<summary> after 未通过（exit={a_step['exit_code']}，failed={a_cnt}），before（exit={b_step['exit_code']}，failed={b_cnt}）"]
 
     arch_new_issues: list[str] = []
     arch_hard_issues: list[str] = []
+    verify_warnings: list[str] = []
+    if baseline_info.get("patch_fuzz_count"):
+        verify_warnings.append(f"基线补丁应用使用了受限上下文模糊匹配（{baseline_info['patch_fuzz_count']} 处，详见 apply_info.fuzz_hunks 与 baseline_info 内的 fuzz_hunks 明细）")
+    if (baseline_info.get("worktree_state") == "clean_base"):
+        verify_warnings.append("当前目录处于未打补丁状态：after 由基线副本正向打补丁生成，测试结论对应该补丁应用后的结果")
     if arch_before and arch_after:
         new_god = sorted(set(arch_after["god_files"]) - set(arch_before["god_files"]))
         new_over = sorted(set(arch_after["oversized_files"]) - set(arch_before["oversized_files"]))
@@ -245,6 +322,7 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
 
     clean_b = {k: v for k, v in (b_step or {}).items() if not k.startswith("_")}
     clean_a = {k: v for k, v in (a_step or {}).items() if not k.startswith("_")}
+    formats_seen = sorted(set(((b_res or {}).get("formats") or []) + ((a_res or {}).get("formats") or [])))
     vdoc = {
         "ran": True, "ran_after": ran_after, "started_at": started_at, "finished_at": now_iso(),
         "duration_ms": int((time.time() - t0) * 1000),
@@ -253,10 +331,13 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
         "model_channel": model_channel or "unspecified",
         "before_step": clean_b, "after_step": clean_a,
         "before_exit_code": before_exit, "after_exit_code": after_exit,
-        "before_failed_ids": sorted(b_ids)[:30], "after_failed_ids": sorted(a_ids)[:30],
+        "before_failed_ids": sorted(b_ids)[:50], "after_failed_ids": sorted(a_ids)[:50],
         "before_fail_count": b_cnt, "after_fail_count": a_cnt,
+        "test_result_formats": formats_seen,
+        "before_junit_files": (b_res or {}).get("junit_files", []), "after_junit_files": (a_res or {}).get("junit_files", []),
         "baseline_source": baseline_kind, "baseline_info": baseline_info,
         "patch_applied": patch_error is None, "patch_error": patch_error, "apply_info": apply_info,
+        "verify_warnings": verify_warnings,
         "regressions": regressions, "fixed": fixed, "regression_free": regression_free,
         "arch_before": {k: v for k, v in (arch_before or {}).items() if k != "cycle_samples"},
         "arch_after": {k: v for k, v in (arch_after or {}).items() if k != "cycle_samples"},
@@ -275,6 +356,7 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
         "ran_after": ran_after, "before_exit_code": before_exit, "after_exit_code": after_exit,
         "regressions": regressions, "fixed": fixed, "arch_hard_issues": arch_hard_issues, "arch_new_issues": arch_new_issues,
         "patch_error": patch_error, "target_unchanged": target_unchanged, "sandbox_deleted": sandbox_deleted,
-        "test_wall_sec": vdoc["test_wall_sec"], "note": vdoc["note"],
+        "test_wall_sec": vdoc["test_wall_sec"], "test_result_formats": formats_seen,
+        "baseline_source": baseline_kind, "verify_warnings": verify_warnings, "note": vdoc["note"],
     }, ensure_ascii=False, indent=2))
     return 0 if verify_passed else 1

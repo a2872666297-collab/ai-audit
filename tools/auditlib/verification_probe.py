@@ -140,14 +140,18 @@ def cmd_probe(args) -> int:
     if getattr(args, "print_commands", False):
         print(json.dumps({
             **plan,
-            "instructions": "向用户展示以上确切改动与命令并取得明确同意后，加 --approve-commands --approved-by <确认人> 执行",
+            "instructions": "未同意先向用户展示；用户同意后加 --approve <确认人> 一步执行（或 --approve-commands --approved-by）",
         }, ensure_ascii=False, indent=2))
         return 0
-    if not getattr(args, "approve_commands", False) or not str(getattr(args, "approved_by", "") or "").strip():
+    from .core_util import _resolve_command_approval
+    _ok, _by = _resolve_command_approval(args)
+    if not _ok:
         raise AuditError(
-            "运行被审计项目代码前必须确认：先用 probe --slug <slug> --command ... --print-commands 展示改动与命令，"
-            "经用户明确同意后加 --approve-commands --approved-by <确认人> 再执行"
+            "运行被审计项目代码前必须确认改动与命令：未同意时先用 probe --print-commands 展示；"
+            "用户已同意时直接用 --approve <确认人>（或 --approve-commands --approved-by <确认人>）执行"
         )
+    args.approve_commands = True
+    args.approved_by = _by
     approved_by = str(args.approved_by).strip()
     approved_at = now_iso()
     target_before = sha256_file(target / rel)

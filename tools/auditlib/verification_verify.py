@@ -69,11 +69,15 @@ def cmd_verify(args) -> int:
                             "cwd": str(base_cwd / st["cwd"]) if st.get("cwd") else str(base_cwd),
                             "when_changed": st.get("when_changed") or []})
         print(json.dumps({"slug": slug, "approval_required": True, "steps": preview,
-                          "instructions": "向用户展示以上确切命令并取得明确同意后，加 --approve-commands --approved-by <确认人> 执行"},
+                          "instructions": "未同意先向用户展示；用户同意后加 --approve <确认人> 一步执行（或 --approve-commands --approved-by）"},
                          ensure_ascii=False, indent=2))
         return 0
-    if not getattr(args, "approve_commands", False) or not str(getattr(args, "approved_by", "") or "").strip():
-        raise AuditError("运行被审计项目代码前必须确认确切命令：先执行 verify --slug <slug> --steps <file> --print-commands 展示命令，经用户明确同意后加 --approve-commands --approved-by <确认人> 再执行")
+    from .core_util import _resolve_command_approval
+    _ok, _by = _resolve_command_approval(args)
+    if not _ok:
+        raise AuditError("运行被审计项目代码前必须确认确切命令：未同意时先用 --print-commands 展示；用户已同意时直接用 --approve <确认人>（或 --approve-commands --approved-by <确认人>）执行")
+    args.approve_commands = True
+    args.approved_by = _by
     approved_at = now_iso()
     cur_inst = _instrument_hashes(home, adir)
     steps_path_resolved = Path(args.steps).resolve()

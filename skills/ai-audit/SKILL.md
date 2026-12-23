@@ -5,9 +5,9 @@ description: >
   “调用 ai-audit”“帮我审计这个项目/当前项目/某个项目”“看看这个项目的工程质量”
   “审一下刚才这个改动/diff/PR 是否合理”“评审一下这个改动方案”“给刚才的修改挑挑毛病/看看合不合理”。
   不做：不自动修改被审项目文件、不自动 git commit/push、不把审计结论当成修改代码的授权；
-  运行被审项目的测试命令前必须先展示确切命令并取得用户明确同意。
+  运行被审项目的测试命令前须已获用户明确同意（用户主动要求跑测试/验证即视为同意），未同意时先展示确切命令。
 metadata:
-  version: "1.9.0"
+  version: "1.10.0"
 ---
 
 # ai-audit（跨环境独立审计与改动评审）
@@ -68,6 +68,7 @@ metadata:
 # 与某分支或 commit 比较：加 --base main（或 commit sha）
 # 已有 diff/patch 文件：加 --diff "<patch 文件路径>"
 # 还没写代码、只有改动方案：加 --proposal "<方案说明.md>"（方案模式不跑沙盒补丁）
+# 非 git 项目没有 git diff：先手动保存 unified diff 到临时文件再 --diff "<patch 文件路径>"
 # 声明允许改哪些路径（越界算硬阻断）：加 --allowed-paths src/ tests/
 ```
 
@@ -84,21 +85,22 @@ metadata:
 3. 有没有破坏接口兼容性、数据安全、错误处理或边界条件？
 4. 测试跟上了吗？回滚方便吗？
 
-### 第 3 步（可选但强烈建议）：沙盒回归验证（临时副本，确认后才跑）
+### 第 3 步（可选但强烈建议）：沙盒回归验证（临时副本，一步授权）
 
-1. 先展示确切命令给用户看（这步不执行）：
-
-```bash
-"{{PYTHON_BIN}}" "{{BRIDGE_PY}}" review-change verify --cr-id "<cr_id>" --command "python -m pytest -q" --print-commands
-```
-
-2. 把这条确切命令和「只会在系统临时目录的两份副本里跑，不会动你的项目文件」明确告知用户，**取得用户同意后**执行：
+- **用户已经明确同意跑测试**（例如用户说“审一下并跑测试”“验证一下这个改动”，或你上一条问“要不要在沙盒里跑 `<command>`”后用户说“跑吧”）→ **不要再来一轮工具往返**，直接在你给用户的文字说明里写明确切命令与「只在系统临时目录副本里跑、不动项目文件」，同时执行：
 
 ```bash
-"{{PYTHON_BIN}}" "{{BRIDGE_PY}}" review-change verify --cr-id "<cr_id>" --command "python -m pytest -q" --approve-commands --approved-by "<用户标识>"
+"{{PYTHON_BIN}}" "{{BRIDGE_PY}}" review-change verify --cr-id "<cr_id>" --command "python -m pytest -q" --approve "<用户/会话确认人标识>"
 ```
 
-解读返回 JSON：退出码 `0` 且 `verify_passed=true` 才表示补丁打上、测试通过、无新增回归；退出码 `1` 表示发现回归/测试未全绿/补丁打不上，请读 `regressions`、`patch_error`、`before_exit_code`/`after_exit_code` 如实分析（注意：如果改动前测试本身就挂且改动没新增失败，`regression_free` 会为 true，要如实区分）。
+- **尚未取得用户同意**（只是你自己觉得该跑测试）→ 先只用 `--print-commands` 预览并把命令与隔离说明讲给用户听，等用户回复同意后再执行上面的 `--approve "<确认人>"`。
+
+按项目情况选用参数：
+- 非 git 项目或外部 `--diff` 文件 → 加 `--baseline-dir "<改动前基线目录>"` 指定纯净基线（或让工具自动识别当前目录是改前还是改后）。
+- git 项目对比指定基线版本 → 加 `--baseline-ref <tag/commit>`。
+- 测试结果自动支持 JUnit XML（如果命令生成 `*.xml` JUnit 报告，如 `--junitxml=junit.xml` 或 Surefire）与 pytest/unittest/Jest/Vitest/Node `node --test`/Go `go test` 等文本格式，跨语言也能识别具体哪个测试新增失败。
+
+解读返回 JSON：退出码 `0` 且 `verify_passed=true` 才表示补丁打上、测试通过、无新增回归；退出码 `1` 表示发现回归/测试未全绿/补丁打不上，请读 `regressions`、`patch_error`、`test_result_formats`、`verify_warnings`、`before_exit_code`/`after_exit_code` 如实分析（如果改动前测试本身就挂且改动没新增失败，`regression_free` 会为 true，要如实区分；`verify_warnings` 有模糊匹配提示时要说明基线存在少量上下文偏差）。
 
 ### 第 4 步：合并最终判定并生成报告
 

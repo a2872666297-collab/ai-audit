@@ -231,9 +231,10 @@ def parse_dependencies(target: Path, files_info: dict):
     return deps
 
 
-def _instrument_hashes(home: Path, adir: Path) -> dict:
-    rp = home / "rubric" / "rubric.v1.json"
-    rubric = load_json(rp) if rp.exists() else {}
+def _instrument_hashes(home: Path, adir: Path, rubric: dict | None = None) -> dict:
+    if rubric is None:
+        rp = home / "rubric" / "rubric.v1.json"
+        rubric = load_json(rp) if rp.exists() else {}
     out = {"rubric_version": rubric.get("version"), "rubric_hash": _canonical_hash(rubric)}
     ap = adir / "acceptance.json"
     if ap.exists():
@@ -278,3 +279,50 @@ def _norm_rel_path(p: str) -> str:
     while s.startswith("./"):
         s = s[2:]
     return s
+
+
+def _resolve_command_approval(args) -> tuple[bool, str | None]:
+    """统一解析命令执行审批：--approve NAME 一步等价于 --approve-commands --approved-by NAME。"""
+    one = getattr(args, "approve", None)
+    by = str(getattr(args, "approved_by", None) or one or "").strip() or None
+    ok = bool(getattr(args, "approve_commands", False) or str(one or "").strip()) and bool(by)
+    return ok, by
+
+
+def _archive_rubric(home: Path, adir: Path, scoring: dict, scores_file: dict | None = None) -> tuple[dict, dict, str | None]:
+    """选择评分/校验所用的 rubric。
+
+    同一版本号永远用当前 rubric（被篡改则由哈希比对报错）；只有跨版本归档（如 rubric 1.1 归档在 1.2 下）
+    才查历史快照，且快照 canonical hash 必须与 scores.json 记录的 instrument.rubric_hash 完全一致。
+    """
+    cur = load_json(home / "rubric" / "rubric.v1.json")
+    cur_ver = cur.get("version")
+    want_ver = scoring.get("rubric_version")
+    want_hash = ((scores_file or {}).get("instrument") or {}).get("rubric_hash")
+    info_cur = {"mode": "current", "version": cur_ver, "rubric_hash": _canonical_hash(cur)}
+    if want_ver == cur_ver:
+        return cur, info_cur, None
+
+    candidates = [adir / "rubric.snapshot.json", home / "rubric" / "history" / f"rubric-{want_ver}.json"]
+    seen_err: list[str] = []
+    for p in candidates:
+        if not p.is_file():
+            continue
+        try:
+            cand = load_json(p)
+        except AuditError as exc:
+            seen_err.append(f"{p.name} 无法解析: {exc}")
+            continue
+        ch = _canonical_hash(cand)
+        if cand.get("version") != want_ver:
+            seen_err.append(f"{p.name} 版本 {cand.get('version')} != {want_ver}")
+            continue
+        if not want_hash or ch != want_hash:
+            seen_err.append(f"{p.name} canonical hash 与 scores.json 记录不符或缺记录（拒绝使用）")
+            continue
+        return cand, {"mode": "historical_snapshot", "version": cand.get("version"), "rubric_hash": ch, "snapshot": str(p)}, None
+
+    detail = "；".join(seen_err) if seen_err else "未找到快照文件"
+    msg = (f"归档 rubric 版本为 {want_ver}，当前 rubric 为 {cur_ver}：历史档案保护规则不允许自动按新规则重评历史档案；"
+           f"请提供经哈希验证的 audits/{adir.name}/rubric.snapshot.json 或 rubric/history/rubric-{want_ver}.json（{detail}）")
+    return cur, {"mode": "missing_snapshot", "version": cur_ver}, msg
