@@ -1,5 +1,13 @@
 # ai-audit — AI 工程审计、优化与教学系统
 
+**中文说明** · [English README](README.en.md)
+
+[![CI](https://github.com/a2872666297-collab/ai-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/a2872666297-collab/ai-audit/actions/workflows/ci.yml)
+
+![ai-audit 改动评审实测演示：伪装重构的真实回退缺陷被沙盒测试抓出判 reject，真实上游修复判 approve](docs/assets/review-change-demo.gif)
+
+> **不让 AI 自己批自己的卷子**：AI 说“代码改好了、可以合”，先在临时副本里真跑改动前/后测试、拿证据说话，再由独立角色（非作者）复核。上面动图取自 `tomli` 真实提交（`e1fdb94`）的实测记录：伪装成重构的 bug 回退被测试抓出判 `reject`，真实修复判 `approve`。
+
 以「**规程 + 确定性工具 + 文件状态 + 宿主 AI 编程 Agent**」运行的低成本审计与改动评审系统。不需要服务器、数据库、向量库或 Agent 框架；确定性检查、评分、评测汇总、沙盒回归与状态管理全部由 Python 标准库脚本完成（运行零第三方依赖）。
 
 - 执行规程：[`AGENTS.md`](AGENTS.md)（核心硬约束）+ [`docs/专项规程.md`](docs/专项规程.md)（V2–V4 / intake / 跨环境详细规程）
