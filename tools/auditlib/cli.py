@@ -26,6 +26,7 @@ from .teaching import cmd_glossary, cmd_library, cmd_teaching
 from .benchmark import cmd_bench
 from .review import cmd_review
 from .opensource import cmd_opensource
+from .intake_parser import add_intake_parser
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="auditkit.py", description="AI 工程审计确定性工具（V1）")
@@ -326,6 +327,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-preset", action="store_true",
                    help="忽略目标根目录的 .opensource.json 预设；只用命令行参数")
     p.set_defaults(func=cmd_opensource)
+
+    add_intake_parser(sub)
 
     return parser
 

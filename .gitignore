@@ -25,3 +25,4 @@ bench_work/
 # 运行时教学/经验日志（可能含被审计项目的私有信息）
 learning/learning-log.*
 learning/lessons.jsonl
+learning/intake/

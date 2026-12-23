@@ -15,6 +15,7 @@
     "tests/test_agentchecks.py::generic_assignment",
     "tests/test_agentchecks.py::openai_style_key",
     "tests/test_auditkit.py::openai_style_key",
+    "tests/test_intake.py::generic_assignment",
     "tests/test_residual_fixes.py::generic_assignment",
     "tests/test_residual_fixes.py::openai_style_key",
     "tests/test_v2_v4.py::openai_style_key",
