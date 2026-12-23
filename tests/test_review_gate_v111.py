@@ -43,12 +43,13 @@ def _find_go() -> str | None:
         return on_path
     # GitHub Actions 等 CI runner 预装 Go 常放在 toolcache 目录但未加入 PATH，回退查找以便 CI 真跑而非 skip
     import glob
-    patterns = [
-        "/usr/local/go/bin/go",
-        "/opt/hostedtoolcache/go/*/x64/bin/go",
-        "C:/hostedtoolcache/windows/go/*/x64/bin/go.exe",
-        "/opt/hostedtoolcache/go/*/x64/bin/go.exe",
-    ]
+    patterns = ["/usr/local/go/bin/go", "/opt/hostedtoolcache/go/*/x64/bin/go", "C:/hostedtoolcache/windows/go/*/x64/bin/go.exe"]
+    for root_var in ("RUNNER_TOOL_CACHE", "AGENT_TOOLSDIRECTORY"):
+        root_dir = os.environ.get(root_var)
+        if root_dir:
+            for goname in ("go", "go.exe"):
+                patterns.append(f"{Path(root_dir).as_posix()}/go/*/*/{'bin/' if goname == 'go' else 'bin/'}{goname}")
+                patterns.append(f"{Path(root_dir).as_posix()}/go/*/bin/{goname}")
     for pat in patterns:
         matches = sorted(glob.glob(pat), reverse=True)
         for m in matches:
