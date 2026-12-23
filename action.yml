@@ -18,7 +18,7 @@ inputs:
     required: false
     default: "github-pr"
   base:
-    description: "Git base ref to diff against (for pull_request: origin/${{ github.base_ref }})"
+    description: "Git base ref to diff against (for pull_request workflow: pass origin/<base branch>)"
     required: false
     default: ""
   diff-file:
