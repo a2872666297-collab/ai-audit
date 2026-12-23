@@ -27,6 +27,7 @@ from .benchmark import cmd_bench
 from .review import cmd_review
 from .opensource import cmd_opensource
 from .intake_parser import add_intake_parser
+from .bridge_parser import add_bridge_parsers
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="auditkit.py", description="AI 工程审计确定性工具（V1）")
@@ -329,6 +330,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_opensource)
 
     add_intake_parser(sub)
+    add_bridge_parsers(sub)
 
     return parser
 

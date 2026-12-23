@@ -200,6 +200,15 @@
 5. **合并与回滚（merge / rollback）**：`merge --id ID [--slug ai-audit]` 仅合并全门禁通过且最近一次复核为 `pass` 的候选；合并前实时复检出处/查重并核对 `candidate_hash` 防调包；先备份受影响文件到 `learning/intake/backups/<id>/`（含 sha256）再写入（glossary 只收通用三档 status；lessons 统一写 `status=candidate` 并附 `sources`；rubric 保持原版本号与检查项结构），记 `learning/intake/ledger.jsonl`（有 `audits/<slug>` 时同时记该 ledger、更新 `baseline`、跑 `score` 与 `validate`）；**若合并后 `validate` 未过，自动从备份恢复原文件并保持 `candidate`**。回滚先 `rollback --id ID` 演练，确认后加 `--confirm --approved-by <人>` 逐字节恢复并置 `rolled_back`。
 6. **周期巡检（patrol，可选）**：`intake patrol --url <u>`（最多 5 个）或 `--query <q>`（或 `--from-file` 离线回放）调用 `agent-reach` 对比页面文本 sha256，只产出 `learning/intake/patrol-*.json` 候选清单（`auto_merge=false`、`rule_modified=false`），**绝不自动 ingest/review pass/merge**；无人值守定时任务最多只能跑 `patrol` 或 `ingest` 产候选，合并必须有人/独立复核确认。`allow_web_verification=false` 时联网巡检须加 `--approve-web --approved-by <人>`。`learning/intake/` 为运行态目录（已入 `.gitignore`），不进公开包。
 
+### 13.5 跨环境桥接与改动评审（v1.9.0）
+
+跨 harness/终端/MCP 审外部项目或改动（细则见 `docs/命令参考.md`）：
+
+1. **隔离**：统一用 `tools/ai_bridge.py`（或 `ai-audit`）固定 `--home` 到本仓库，只写本仓库 `audits/`；目标只读，`--target` 缺省取 `cwd`，`slug` 含路径短哈希并登记 `audits/registry.json`。
+2. **`precheck`**：秒级静态预检，**不给 A/B/C/S 分**（完整评分走 §3/§3.5）。
+3. **`review-change` 门禁**：`collect` 查路径穿越、越界与新增行密钥（预览脱敏）。`verify` 在临时副本用**真基线**（git 用 `git archive`、外部 diff 反向补丁，严禁拿改后工作区冒充）跑前后对比，先 `--print-commands` 再 `--approve-commands --approved-by`，diff 哈希变了拒测。`finalize` verdict 限 `approve/revise/reject/insufficient_evidence`：有 `hard_blockers`、回归、架构硬问题或 P0/P1 禁 `approve`，`revise/reject` 须带 finding；`proposal` 标 `proposal_only`。
+4. **MCP/安装**：MCP 薄壳 stdout 仅协议 JSON、通知不回包；长测试用 `start_change_verify`（须 `approved_by`）+`poll_job`。`integrate install` 先备份同名文件且幂等，`uninstall` 只删自装文件；`print-mcp-config` 不改 harness 配置（WorkBuddy 须点「信任」）。结论非改代码授权。
+
 ## 14. 历史版本细则（v0.3 / v0.4 / v0.5，已移至 docs）
 
 - v0.3 对标吸收（I-1～I-12）、v0.4 残余问题与模块化边界、v0.5 独立复核机制细则：见 `docs/实现记录.md` 第二节。

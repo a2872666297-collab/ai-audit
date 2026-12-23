@@ -24,7 +24,7 @@ ai-audit/
 ├── bench/cases.v1.json            # 12 个验收场景夹具与 26 条判断断言
 ├── learning/glossary.jsonl        # 通用术语库（31 条，每条含可核查出处）与 learning-log（教学日志）
 ├── docs/                          # 架构设计报告、命令参考、实现记录、竞品学习报告
-├── tests/                         # pytest/unittest 测试（154 项）
+├── tests/                         # pytest/unittest 测试（172 项）
 ├── pytest.ini                     # testpaths=tests；并行（-n auto）与临时目录隔离
 └── audits/<slug>/                 # 运行时审计档案（scan/profile/scoring/scores/report/findings/rounds/ledger/reviews…）
 ```
@@ -78,7 +78,7 @@ python tools/auditkit.py ledger --slug my-project --entry ledger-entry.json
 ## 运行测试
 
 ```bash
-python -m pytest -q          # 并行（pytest.ini: addopts=-n auto，需 pytest + pytest-xdist；154 passed，含真实沙盒测试 ≈55s）
+python -m pytest -q          # 并行（pytest.ini: addopts=-n auto，需 pytest + pytest-xdist；172 passed，含真实沙盒测试 ≈53s）
 python -m unittest discover -s tests -v   # 标准库顺序执行（约 100s）
 ```
 
@@ -88,5 +88,6 @@ python -m unittest discover -s tests -v   # 标准库顺序执行（约 100s）
 - **2026-12-23 治理**：生产模块按职责拆分为门面 + 子模块（无 ≥800 行上帝文件、无 >400 行模块）；`review↔scoring` 循环依赖消除；`flags` 技术/业务信号只匹配非测试非夹具代码视图；文档命令提取支持 `python -m unittest/pytest` 与围栏代码块；`round --save` 超过 `max_rounds` 输出提醒；`pyproject.toml`/`CHANGELOG.md` 补齐；`pytest.ini` 并行测试；校准口径统一为“独立复核”（不要求真人签字）。
 - **2026-12-23 新增**：`probe` 闭环探针（临时副本可逆注释 + 验证命令，证明编辑→绿灯，不写目标目录；`--print-commands` → 用户确认 → `--approve-commands --approved-by`）。
 - **知识摄入闭环 intake（v1.8.0）**：`auditkit intake` 按「摄入→出处/查重核验→临时副本沙盒（pytest + `bench --require-calibrated`）→非作者独立复核→合并」改进 `glossary / lessons / rubric`；无出处/测试失败/复核打回直接 `rejected`，合并自动备份、跑 `score`+`validate`（失败自动恢复）并支持 `rollback`；`patrol` 只产候选清单绝不自动改规则。详见 `docs/命令参考.md` 与 AGENTS §13.4。
+- **跨环境桥接与改动审查（v1.9.0）**：支持 Skill（`integrate install` 装入共享技能目录）、`ai_bridge.py` 终端壳（档案回写本仓库）与 stdio MCP 三种入口；`precheck` 秒级预检、`review-change` 改动硬门禁+临时副本基线回归+裁判合并。见 `docs/命令参考.md` 与 AGENTS §13.5。
 - **明确不包含**：Web 控制台、数据库、消息队列、向量库、多 Agent 编排、内置付费模型 API 调用；联网核验统一使用本机 `agent-reach` CLI（输出 JSON、保留出处 URL，`config.json` 开关可控）。
 - 完整历史状态、各版本细则见 [`docs/实现记录.md`](docs/实现记录.md)。

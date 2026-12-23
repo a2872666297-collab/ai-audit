@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v1.9.0 — 2026-12-23
+- **跨 harness / 终端 / MCP 调用 ai-audit 审外部项目与改动**（用户明确授权 IMPLEMENT，要求 Skill + CLI + MCP 三种入口全上）：
+  - **`precheck` 秒级预检**：新增 `auditkit precheck [--target DIR] [--slug SLUG]`（0 模型 Token）——聚合 scan / flags / graph / checks / deepchecks 与 import 循环依赖示例；目标目录哈希前后校验只读；档案只写 `--home` 的 `audits/<slug>/precheck.json`；`slug` 默认 `目录名清洗-路径sha256前6位`，`audits/registry.json` 登记 `slug ↔ 目标绝对路径` 防同名串档。
+  - **`review-change` 改动合理性审查**：新增 `auditkit review-change collect|verify|finalize|show|list`：
+    - `collect` 支持默认工作区 `git diff HEAD`+未跟踪新文件、`--staged`、`--base REF`、`--diff FILE` 与 `--proposal FILE`（方案评审）；解析 unified diff（新增/删除/改名/二进制/hunk 行号），硬门禁查路径穿越（`safe_relative_path`）、`--allowed-paths` 越界、新增行密钥（落盘 patch 预览一律先脱敏），给依赖变更/无测试改动/大变更线索与反向依赖受影响测试列表。
+    - `verify` 在系统临时目录构造真实改动前基线（git 来源用只读 `git archive <HEAD|base>` 解包普通文件并拒符号链接/穿越；外部 diff 对当前目录副本反向打补丁还原）与补丁后 after 副本，分别运行 `--command` 对比失败测试（`regressions`/`fixed`）并比对新增上帝文件/循环依赖；必须 `--print-commands` → `--approve-commands --approved-by`；collect 后 diff sha256 变化拒绝重测；核对目标哈希不变并删临时副本。
+    - `finalize` 合并裁判 `judge.json`（`reviewer`/`notes`/`findings`），硬门禁拦截 `approve`（存在 `hard_blockers`、沙盒回归、架构硬问题或 P0/P1 findings 时报错退出 2），`revise/reject` 必须至少一条 finding，P0/P1 finding 须有 locator 与 evidence；输出 `change-reviews/<cr_id>.json` 与 `.md`，标注 `basis`（`proposal_only`/`diff_static_only`/`diff_plus_sandbox`）与 `verified_by_tests`。
+  - **跨环境薄壳与安装**：
+    - CLI 包装 `tools/ai_bridge.py`：固定 `--home` 到 ai-audit 仓库根目录（绝不把档案写进对方 cwd），透传所有子命令。
+    - `auditkit integrate install|uninstall|status|print-mcp-config`：`install` 用占位符渲染 `skills/ai-audit/SKILL.md` 安装到 `~/.agents/skills/ai-audit/`（自动挑选能独立运行本仓库的解释器）并生成终端快捷脚本 `~/.local/bin/ai-audit`（POSIX bash）与 `ai-audit.cmd`（CRLF）；外来同名文件先备份、幂等，`uninstall` 只删带本工具标记的脚本与 SKILL.md；`print-mcp-config` 按 `--client generic|workbuddy|claude|codex|kimi` 输出 JSON 或 TOML 片段，**绝不自动改写任何 harness 配置文件**。
+    - `SKILL.md` 模板含 MCP 优先/CLI 兜底双路由与全部场景手册；用户本机各 harness `skills` 目录经 Junction 指向 `~/.agents/skills`，一次安装多平台可见。
+  - **纯标准库 MCP stdio Server**：入口 `tools/mcp_server.py`（核心 `tools/auditlib/mcp_server.py`），NDJSON JSON-RPC 2.0（initialize/ping/tools list/tools call，通知不回包，-32601/-32700 错误，工具执行时 `redirect_stdout` 隔离内部 print 保证 stdout 纯净协议流）。暴露 5 个工具：`precheck`、`review_change_collect`、`get_review_summary`（后两个读接口按 `readOnlyHint` 标注，查询接口标 true）、`start_change_verify`（后台工作进程 `tools/mcp_job_worker.py` 跑沙盒回归，强制非空 `approved_by`，立即返回 `job_id` 防 MCP 同步超时；任务文件原子写 `audits/.jobs/`，worker 的 `cwd` 放系统临时目录避免占用数据目录）与 `poll_job`（附截止时间兜底）。
+- 代码组织：新增 `bridge_common / bridge_precheck / bridge_review_cmd / bridge_integrate / bridge_parser / change_diff / change_patch / change_review_core / change_finalize / change_verify / mcp_jobs / mcp_server` 与入口 `tools/ai_bridge.py`、`tools/mcp_server.py`、`tools/mcp_job_worker.py`；生产模块全部 ≤400 行，`cli.py` 352 行；`core_base.VERSION` 升至 `1.9.0`。
+- 测试：新增 `tests/test_bridge_change_mcp.py`（18 项：补丁正反向字节级往返、防穿越、沙盒 git_archive 基线回归实证、裁判硬拦截、非 git 外部 diff、install/uninstall 外来文件保护、MCP 子进程握手/通知零回包/错误码/异步 job 端到端），全量 `python -m pytest -q` → **172 passed**（52.58s）。同步 `AGENTS.md` §13.5、`README.md`、`docs/命令参考.md`、`docs/实现记录.md`、`PROJECT.md`。
+
 ## v1.8.0 — 2026-12-23
 - **D-1：打开 `allow_web_verification` 并实测联网核验链路**（经用户明确授权「开干 D-1/D-2」）：`config.json` `knowledge_update.allow_web_verification` 由 `false` 改为 `true`（若为 `false` 仍须用户明确同意才联网）；联网仍统一走 `agent-reach`，外发仅限公开检索词与公开 URL。实测 `agent-reach web search` 与 `agent-reach read https://arxiv.org/abs/2507.21046` 成功，原始返回脱敏落盘 `audits/ai-audit/web-verification/`（含 sha256 manifest，0 密钥命中），URL 与逐字原文片段写入 `audits/ai-audit/evidence.jsonl`（`E-068` E2、`E-069` E1），A/B/C/S（57.2/58.8/100.0/64.4）不变。AGENTS §9、README、`docs/命令参考.md` 同步默认开启口径。
 - **D-2：新增 `auditkit intake` 知识摄入闭环（摄入→核验→沙盒→独立复核→合并/拒绝）**：

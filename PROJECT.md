@@ -41,6 +41,8 @@ v0.3（已实现，I-1～I-12）：12 场景审计质量基准、完整度门禁
 v0.5（已实现，独立复核机制）：`auditkit review` 复核记录（评审人≠作者、独立只读上下文、pass/reject、复评 `re_review_of`）、复核发现自动回流 findings（新增/重开 + `found_by_review`/`reopen_history`）、`pass` 复核 `verified_findings` 关单（`closed_by_review`/`verified_by`/`verified_at`）、`validate` 关单门槛与回流校验（历史档案无 `review_gate` 仅告警）；复核记录纳入密钥泄漏扫描。
 v0.4（已实现，残余问题、模块化与回滚授权安全补丁）：回滚标签/清单路径穿越防护与符号链接校验；**回滚恢复旧文件与删除新增文件都逐路径校验有效授权 allowed_paths，无有效授权默认拒绝破坏性回滚，越权操作不执行并写入独立 rollback-scope-report.json，整快照恢复须显式 --authorize-full-restore --authorized-by**；备份内容级密钥扫描与脱敏副本（config/settings 内密钥默认不落盘、不参与自动回滚）；C 分证据 E1+ 已确认与 supports 结论绑定；bench 复核校准模板/汇总/一致率/严格门禁（无真实产物不得编造校准）；确定性工具按审计、评分、验收、验证、教学、基准拆分为 tools/auditlib/ 八个模块，tools/auditkit.py 仅保留薄入口与兼容导出；提供 .gitignore 与 tools/make_dist.py，正式分发排除 __pycache__/*.pyc/*.pyo 与运行态目录。
 
+v1.9.0（已实现）：跨环境调用桥（Skill 共享技能目录 + `ai_bridge.py` 终端壳 + 纯标准库 stdio MCP Server）与改动合理性审查（`precheck` 秒级预检、`review-change` 采集硬门禁/沙盒真基线回归/裁判合并，`integrate` 安装与 MCP 配置片段输出）。
+
 v1.8.0（已实现）：`allow_web_verification` 默认开启（统一走 agent-reach、最小外发与脱敏出处落证据）；`auditkit intake` 知识摄入闭环（摄入→确定性核验→临时副本沙盒 pytest+bench→非作者独立复核→合并，合并后 score/validate 失败自动回滚与显式 rollback；patrol 只产候选不自动改规则）。
 
 v0.6（已实现，按需的可选专项，不计入 A/B/C）：`scan` 标记常见编码 Agent 指示/配置面（`.claude/`、CLAUDE.md、AGENTS.md、技能、钩子等）；`auditkit agentchecks` 只读输出 `agentchecks.json`——指令文件规模启发式线索、项目内 settings 的 allow/deny 摘要与宽泛 Bash allow 线索、hooks 引用脚本缺失、GitHub workflow 的 PR 触发文本线索与 CODEOWNERS 清单；`cues` 必须经审计员确认、五问与证据才能成为建议，不改主 rubric、三分数、完整度或既有轮次口径。吸收的是通用原则（硬约束落确定性执行点、验证能阻断、门禁受保护、独立复核换上下文），不是厂商产品专属配置。
