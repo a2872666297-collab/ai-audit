@@ -58,6 +58,7 @@ python tools/auditkit.py ledger --slug my-project --entry ledger-entry.json
 - **C 分适配度**：OE/UG 扣分须五问 + E1+ 证据 `supports` 绑定 + 反驳；`deepchecks.complexity_cost` 给出 module_count / gate_count / verify_wall_sec / instruction_chars 四类复杂度成本线索（阈值在 `config.json`，不直接扣分）。
 - **Agent 工程线索（v1.5.0，可选、不计分）**：`deepchecks.agent_practice` 只读扫描被审项目代码/配置/CI，给出 7 类线索（工具契约、有界循环、轨迹评估、评测隔离、记忆治理、人工审批、确定性闸门），每条附文件行号与映射的 rubric 检查项；线索不是结论、不改 A/B/C 与 complete 门槛，未命中不代表项目没有该实践。
 - **rubric 1.2（v1.6.0）**：新增 3 个按 flags 触发计分的检查项——`test-trajectory`（轨迹评估，权重 2）、`test-eval-isolation`（评测隔离/留出集，权重 1）、`data-memory-governance`（记忆治理，权重 1）；总检查项 69 → 72，未触发时不计分。
+- **联网搜索使用 agent-reach（v1.7.0）**：术语查证、官方文档/论文核对统一走本机 `agent-reach` CLI（`agent-reach web search "<query>" --limit 5`、`agent-reach read <url>`，输出 JSON）；`config.json:knowledge_update` 记录 `search_provider: "agent-reach"` 与命令，`allow_web_verification` 默认 false，开启需用户明确同意；返回的 URL 与原文片段写入证据。
 - **流程成本**：`ledger` 支持 `change_commands` / `test_wall_sec` / `process_rounds` / `change_tokens`（`process_cost_accuracy` 标注精度），`ledger --summary` 输出 `process_cost`。
 - **交付索引**：`score`/`round` 自动维护 `audits/index.json` 与 `audits/<slug>/manifest.json`（产物路径 + sha256）。
 - **闭环探针（可选）**：`auditkit probe --slug <slug> --command "<验真命令>" --print-commands` 展示将追加的注释与命令，经确认后加 `--approve-commands --approved-by <确认人>` 在**临时副本**上运行，验证“编辑→绿灯”闭环；不改目标目录，结果写 `probe.json`。
@@ -86,5 +87,5 @@ python -m unittest discover -s tests -v   # 标准库顺序执行（约 100s）
 - **V1–V4 已实现**：审计评分、验收冻结与固定样本评测、授权实施/备份回滚/验证、教学与经验库/增量；另有独立复核（review）、编码 Agent 护栏线索（agentchecks）、开源发布（opensource）、复核校准（bench）。
 - **2026-12-23 治理**：生产模块按职责拆分为门面 + 子模块（无 ≥800 行上帝文件、无 >400 行模块）；`review↔scoring` 循环依赖消除；`flags` 技术/业务信号只匹配非测试非夹具代码视图；文档命令提取支持 `python -m unittest/pytest` 与围栏代码块；`round --save` 超过 `max_rounds` 输出提醒；`pyproject.toml`/`CHANGELOG.md` 补齐；`pytest.ini` 并行测试；校准口径统一为“独立复核”（不要求真人签字）。
 - **2026-12-23 新增**：`probe` 闭环探针（临时副本可逆注释 + 验证命令，证明编辑→绿灯，不写目标目录；`--print-commands` → 用户确认 → `--approve-commands --approved-by`）。
-- **明确不包含**：Web 控制台、数据库、消息队列、向量库、多 Agent 编排、付费 API 调用、联网核验（默认关闭）。
+- **明确不包含**：Web 控制台、数据库、消息队列、向量库、多 Agent 编排、付费 API 调用；联网核验默认关闭（开启后统一使用本机 `agent-reach` CLI，输出 JSON 并保留出处 URL）。
 - 完整历史状态、各版本细则见 [`docs/实现记录.md`](docs/实现记录.md)。

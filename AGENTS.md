@@ -137,6 +137,7 @@
 - 模型路由：摘要/归类/一句话术语用 Tier 1；架构判断、B 定性评价、C 五问、最终评分与报告用 Tier 2；不为省 Token 牺牲关键判断质量。
 - 不启用子 Agent（除非用户明确要求，且满足设计报告第十章条件）；读取大文件先读目录/摘要/片段，不读密钥文件。
 - 账本：每次运行后写 `ledger.jsonl`，数值标 `measured / estimated / unknown`，不伪造精确账单。有改动/验证的轮次同时记录流程成本字段：`change_commands`（单次改动命令数）、`test_wall_sec`（测试壁钟秒）、`process_rounds`（轮次）、`change_tokens`（单次改动 Token），精度统一写入 `process_cost_accuracy`；`auditkit ledger --summary` 的 `process_cost` 给出汇总与均值。
+- **联网核验统一走 agent-reach**：需要联网查证术语出处、官方文档或论文时，只用本机 `agent-reach` CLI（`agent-reach web search "<query>" --limit 5`、`agent-reach read <url>`，全部输出 JSON）；保留返回的 URL 与原文片段并写入 `evidence.jsonl`，不得凭印象转述；不发送项目源码/密钥；`config.json:knowledge_update.allow_web_verification` 为 false 时必须先经用户明确同意才可联网。
 
 ## 10. 交互与报告
 

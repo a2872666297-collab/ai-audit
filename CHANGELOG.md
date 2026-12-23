@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v1.7.0 — 2026-12-23
+- 联网搜索改为 **agent-reach**（用户本机已安装的 CLI，`--help` 自述 “internet access for AI agents，all output is JSON”）：`config.json:knowledge_update` 新增 `search_provider: "agent-reach"`、`search_command: agent-reach web search "<query>" --limit 5`、`read_command: agent-reach read <url>`、`note`；`allow_web_verification` 保持 `false`（默认关闭，开启须用户明确同意）。
+- AGENTS.md §9 新增“联网核验统一走 agent-reach”：只用该 CLI，保留 URL 与原文片段写入 `evidence.jsonl`，不发送源码/密钥。
+- README（要点与“明确不包含”）、docs/命令参考.md（新增“联网核验与知识更新（agent-reach）”章节）同步。
+- 纯配置/规程变更，不改代码、rubric 与审计档案。
+
 ## v1.6.0 — 2026-12-23
 - **rubric 升级 1.1 → 1.2**：`rubric/rubric.v1.json` 新增 3 个 Agent/LLM 专项检查项（按 flags 触发后才计分，总检查项 69 → 72）：
   - `test-trajectory`（testing_evals，权重 2，trigger `has_agent`/`has_llm`）：评估同时覆盖结果与轨迹（工具选择、关键参数、调用顺序与交接）。
