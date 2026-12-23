@@ -80,6 +80,10 @@ class RealWorldCaseConfigTests(unittest.TestCase):
         self.assertEqual(kinds.count("good"), kinds.count("bad"), "好/坏样本数量保持平衡")
         self.assertEqual({c["language"] for c in cases}, {"python", "go", "javascript"}, "覆盖 Python/Go/JavaScript 三种语言")
         self.assertTrue({"standard", "dirty_baseline", "test_tamper"} <= {c["scenario"] for c in cases})
+        for c in cases:
+            if c["language"] == "javascript":
+                # 必须显式 TAP reporter：Node 24+ 默认 reporter 变化会让独立 ground truth 的 TAP 解析拿不到失败 ID
+                self.assertIn("--test-reporter=tap", c["command"], c["case_id"])
         ids = {c["case_id"] for c in cases}
         self.assertEqual(len(ids), len(cases))
         hex40 = re.compile(r"^[0-9a-f]{40}$")

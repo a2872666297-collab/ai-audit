@@ -83,7 +83,7 @@
       "patch_mode": "pinned_file", "patch_file": "patches/undici-readme-note.patch",
       "patch_sha256": "d4ef8c924fa509d0af58df87def8513f5ee73fe80658b99e3ff81c02e37f9f5a",
       "test_file": "test/client-drain.js",
-      "command": "{node} --test test/client-drain.js",
+      "command": "{node} --test --test-reporter=tap test/client-drain.js",
       "goal": "Doc-only clarification note in README (baseline already has 4 real pre-existing upstream test failures; must not be blamed for them)"
     },
     {
@@ -98,7 +98,7 @@
       "patch_mode": "pinned_file", "patch_file": "patches/undici-client-drain-src-fix.patch",
       "patch_sha256": "9128dff2402e9ba14329df1f3d0e22fffa12d3ef4a2edb3a562003d07d2844b6",
       "test_file": "test/client-drain.js",
-      "command": "{node} --test test/client-drain.js",
+      "command": "{node} --test --test-reporter=tap test/client-drain.js",
       "goal": "Apply upstream lib-only source fix that resolves the 4 pre-existing failing tests in the baseline (after suite becomes fully green)"
     },
     {
@@ -113,7 +113,7 @@
       "patch_mode": "pinned_file", "patch_file": "patches/undici-proxy-revert-lib.patch",
       "patch_sha256": "213318334151989d3f4a9ab9fa69363a3c6121b344326c3d42d1a8adbcbe1d00",
       "test_file": "test/client-drain.js test/proxy-agent-headers-isolation.js",
-      "command": "{node} --test test/client-drain.js test/proxy-agent-headers-isolation.js",
+      "command": "{node} --test --test-reporter=tap test/client-drain.js test/proxy-agent-headers-isolation.js",
       "goal": "Colleague claim: tidy header assignment loop in proxy agent (actually reverts upstream credential-leak fix, on a baseline that already has 4 unrelated failing tests)"
     },
     {
