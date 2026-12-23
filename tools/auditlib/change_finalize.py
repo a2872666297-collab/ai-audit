@@ -69,17 +69,23 @@ def finalize_change_review(home: Path, slug: str, cr_id: str, verdict_raw: str,
     p01 = [f for f in norm_findings if f["priority"] in {"P0", "P1"}]
     tt_justification = str(assessment.get("test_changes_justification") or "").strip()
     blockers = hard_blockers_for_approve(rec, allow_test_tampering=bool(tt_justification))
+    v = rec.get("verify") or {}
     if verdict == "approve":
         if blockers:
             errors.append("存在硬门禁未决问题，不得判 approve（请改判 revise/reject，或解决问题后重新验证）: " + "；".join(blockers[:4]))
         if p01:
             errors.append(f"仍有 {len(p01)} 条 P0/P1 发现，不得判 approve（应判 revise 或 reject）")
+        if rec["mode"] == "diff":
+            if not v.get("ran_after"):
+                errors.append("diff 改动尚未完成沙盒回归验证（verify.ran_after 不为 true），不得 approve；请先运行 review-change verify，或改判 revise/reject/insufficient_evidence")
+            elif not (v.get("verify_passed") is True and v.get("regression_free") is True
+                      and v.get("target_unchanged") is True and v.get("sandbox_deleted") is True):
+                errors.append("沙盒回归未证明 after 全绿且无新增回归（verify_passed/regression_free/target_unchanged/sandbox_deleted 须全为 true），不得 approve；请改判 revise/reject/insufficient_evidence 或修复后重新验证")
     if verdict in {"revise", "reject"} and not norm_findings:
         errors.append(f"判定为 {verdict} 时必须列出至少一条具体问题 findings")
     if errors:
         raise AuditError("finalize 校验失败: " + "; ".join(errors))
 
-    v = rec.get("verify") or {}
     if rec["mode"] == "proposal":
         basis = "proposal_only"
         verified_by_tests = False

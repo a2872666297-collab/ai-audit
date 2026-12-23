@@ -24,7 +24,7 @@ from .core import (
 from .audit_graph import build_import_graph
 from .bridge_common import find_import_cycles
 from .change_patch import apply_unified_diff_to_tree
-from .change_review_core import load_review, re_collect_diff_text, save_review
+from .change_review_core import cr_dir, load_review, re_collect_diff_text, save_review
 from .change_test_results import combine_step_result, xml_fingerprints
 from .verification_probe import _copy_for_probe
 
@@ -366,13 +366,32 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
                   else "存在回归/补丁无法应用/测试异常，不能判合理可合")),
     }
     rec["verify"] = vdoc
+    invalidated_at = now_iso()
+    stale_final = None
     if rec.get("rule_verdict") is not None:
         # 新验证结果可能从 PASS 变成 FAIL/BLOCKED：旧规则裁决立即失效，
         # 下次 sarif/adjudicate 必须按最新 verify 重算，绝不能沿用过期 PASS。
         rec.pop("rule_verdict", None)
-        rec.setdefault("history", []).append({"at": now_iso(), "event": "rule_verdict_invalidated_by_reverify"})
+        rec.setdefault("history", []).append({"at": invalidated_at, "event": "rule_verdict_invalidated_by_reverify"})
+    if rec.get("final") is not None:
+        # 语义 final 同样绑定于当时的验证证据。重验换掉了证据，旧 approve/revise
+        # 与旧 Markdown 报告都不能继续冒充当前结论；保留历史后要求重新 finalize。
+        stale_final = rec.pop("final")
+        rec.setdefault("history", []).append({
+            "at": invalidated_at, "event": "final_invalidated_by_reverify",
+            "previous_verdict": stale_final.get("verdict"),
+            "previous_finalized_at": stale_final.get("finalized_at"),
+        })
+    rec["status"] = "verified" if verify_passed else "verification_failed"
     rec.setdefault("history", []).append({"at": now_iso(), "event": "verify", "verify_passed": verify_passed})
     save_review(home, slug, rec)
+    if stale_final is not None:
+        # 旧报告必须同步重写成“尚未 finalize”的最新证据视图，不能留下过期 approve。
+        from .change_finalize import render_markdown
+        md_path = cr_dir(home, slug) / f"{cr_id}.md"
+        md_path.write_text(render_markdown(rec), encoding="utf-8")
+        rec.setdefault("artifacts", {})["report_md"] = str(md_path)
+        save_review(home, slug, rec)
     print(json.dumps({
         "cr_id": cr_id, "slug": slug, "verify_passed": verify_passed, "regression_free": regression_free,
         "ran_after": ran_after, "before_exit_code": before_exit, "after_exit_code": after_exit,

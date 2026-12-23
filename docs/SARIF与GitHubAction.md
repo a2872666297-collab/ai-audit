@@ -36,8 +36,10 @@ python tools/auditkit.py sarif --slug my-pr --cr-id cr-... --out ai-audit.sarif
 | `FAIL` | 越界/密钥/测试削弱/回归/包失败/补丁失败/架构硬冲击等任何硬阻断 | 不得合并（规则层拒绝） |
 | `BLOCKED` | 未跑沙盒回归（含 `proposal` 方案评审）；或基线本就有失败、改动无新增回归但套件并非全绿 | 规则层无法证明可合，**不默认放行**；需要语义裁判说明或补测试 |
 
-`review-change finalize` 仍是宿主 AI 的语义裁判通道（仍受硬门禁拦截 P0/P1 与硬阻断，
-`approve` 不能绕过它们）。`adjudicate` 是与之并行的、可由 CI 单独依赖的确定性通道。
+`review-change finalize` 仍是宿主 AI 的语义裁判通道（仍受硬门禁拦截 P0/P1 与硬阻断；
+diff 模式还必须先有沙盒 `verify_passed=true`，未验证或 after 未全绿只能 `revise`/`reject`/
+`insufficient_evidence`，不能再以静态审阅直接 `approve`）。同一记录重验后旧 `final` 和旧规则
+裁决一起失效，旧报告同步重写。`adjudicate` 是与之并行的、可由 CI 单独依赖的确定性通道。
 MCP 也已提供 `review_change_adjudicate` 与 `review_change_finalize` 两个工具。
 
 ## SARIF 规则表

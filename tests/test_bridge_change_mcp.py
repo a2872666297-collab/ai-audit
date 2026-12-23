@@ -238,6 +238,15 @@ class ReviewChangeCollectFinalizeTests(unittest.TestCase):
         self.assertIn("方向合理但需修改", md)
         self.assertIn("多余全局常量", md)
 
+    def test_unverified_diff_approve_rejected_fail_closed(self):
+        write(self.proj / "calc.py", "def add(a, b):\n    return a + b\n\ndef sub(a, b):\n    return a - b\n")
+        rec = collect_change_review(self.home, target_arg=str(self.proj), goal="新增 sub")
+        with self.assertRaisesRegex(AuditError, "尚未完成沙盒回归验证"):
+            finalize_change_review(self.home, rec["slug"], rec["cr_id"], "approve",
+                                   {"reviewer": "independent-rv", "notes": "只看了 diff，想直接放行", "findings": []})
+        rec_now = json.loads((self.home / "audits" / rec["slug"] / "change-reviews" / f"{rec['cr_id']}.json").read_text(encoding="utf-8"))
+        self.assertIsNone(rec_now.get("final"))
+
     def test_proposal_mode_basis_is_proposal_only_not_verified(self):
         prop = self.tmp / "plan.md"
         write(prop, "# 改动方案\n把单体计算拆成三个微服务并用消息队列通信，方便后续扩展。\n")
@@ -411,6 +420,12 @@ class RuleAdjudicationTests(unittest.TestCase):
                                            approve_commands=True, approved_by="user"), 0)
         first = adjudicate_change_review(self.home, rec["slug"], rec["cr_id"])
         self.assertEqual(first["status"], "PASS")
+        # 让语义 finalize 也落一次 approve + Markdown，随后重验失败必须让两者同时失效。
+        finalized = finalize_change_review(self.home, rec["slug"], rec["cr_id"], "approve",
+                                           {"reviewer": "independent-rv", "notes": "测试全绿且无回归", "findings": []})
+        self.assertEqual(finalized["verdict"], "approve")
+        md_path = Path(finalized["report_md"])
+        self.assertIn("合理可合", md_path.read_text(encoding="utf-8"))
         # 同一 cr 重验为未全绿（-k 不匹配 → pytest exit 5）
         bad_cmd = f'"{sys.executable}" -m pytest -q -p no:cacheprovider -k no_such_test_zz'
         rc = run_review_verify(self.home, rec["slug"], rec["cr_id"], bad_cmd,
@@ -419,7 +434,17 @@ class RuleAdjudicationTests(unittest.TestCase):
         rec_path = self.home / "audits" / rec["slug"] / "change-reviews" / f"{rec['cr_id']}.json"
         rec_now = json.loads(rec_path.read_text(encoding="utf-8"))
         self.assertNotIn("rule_verdict", rec_now, "重验后旧规则裁决必须被清除")
+        self.assertNotIn("final", rec_now, "重验后旧语义 final 也必须被清除")
+        self.assertEqual(rec_now["status"], "verification_failed")
+        self.assertTrue(any(h.get("event") == "final_invalidated_by_reverify" and h.get("previous_verdict") == "approve"
+                            for h in rec_now.get("history") or []), "失效必须在 history 留痕")
+        md_text = md_path.read_text(encoding="utf-8")
+        self.assertNotIn("合理可合", md_text, "旧 Markdown approve 报告不能残留")
+        self.assertIn("尚未 finalize", md_text)
         self.assertFalse(rec_now["verify"]["verify_passed"])
+        with self.assertRaisesRegex(AuditError, "沙盒回归未证明"):
+            finalize_change_review(self.home, rec["slug"], rec["cr_id"], "approve",
+                                   {"reviewer": "independent-rv", "notes": "忽略重验失败", "findings": []})
         sarif_path = self.tmp / "reverify.sarif"
         p = self._cli("sarif", "--slug", rec["slug"], "--cr-id", rec["cr_id"], "--out", str(sarif_path))
         self.assertEqual(p.returncode, 1, p.stderr)
@@ -428,6 +453,7 @@ class RuleAdjudicationTests(unittest.TestCase):
         self.assertTrue(doc["runs"][0]["results"])
         rec_after = json.loads(rec_path.read_text(encoding="utf-8"))
         self.assertEqual(rec_after["rule_verdict"]["status"], "FAIL")
+        self.assertNotIn("final", rec_after)
 
 
 def rec_verify(home: Path, slug: str, cr_id: str) -> dict:
@@ -554,14 +580,14 @@ class McpServerEndToEndTests(unittest.TestCase):
                 # precheck 工具调用（内部 cmd_* 有 print，stdout 必须依然纯净 JSON）
                 rid_pre = send("tools/call", {"name": "precheck", "arguments": {"target": str(proj)}})
                 pre = read_resp(rid_pre)
-                self.assertFalse(pre["result"]["isError"])
+                self.assertFalse(pre["result"]["isError"], f"precheck 返回 isError: {pre['result']}")
                 pre_data = json.loads(pre["result"]["content"][0]["text"])
                 self.assertTrue(pre_data["read_only_target_unchanged"])
 
                 # review_change_collect
                 rid_c = send("tools/call", {"name": "review_change_collect", "arguments": {"target": str(proj), "goal": "MCP 测试改动"}})
                 col = read_resp(rid_c)
-                self.assertFalse(col["result"]["isError"])
+                self.assertFalse(col["result"]["isError"], f"collect 返回 isError: {col['result']}")
                 cr_id = json.loads(col["result"]["content"][0]["text"])["cr_id"]
 
                 # 缺 approved_by 启动后台任务 → isError=true，但进程不死
@@ -576,7 +602,7 @@ class McpServerEndToEndTests(unittest.TestCase):
                                              "arguments": {"cr_id": cr_id, "command": slow_cmd, "approved_by": "ut-user"}})
                 s_resp = read_resp(rid_job)
                 self.assertLess(time.time() - t0, 5.0, "start_change_verify 阻塞了，不符合异步设计")
-                self.assertFalse(s_resp["result"]["isError"])
+                self.assertFalse(s_resp["result"]["isError"], f"start_change_verify 返回 isError: {s_resp['result']}")
                 job_id = json.loads(s_resp["result"]["content"][0]["text"])["job_id"]
 
                 deadline = time.time() + 30
@@ -585,7 +611,7 @@ class McpServerEndToEndTests(unittest.TestCase):
                 while time.time() < deadline:
                     rp = send("tools/call", {"name": "poll_job", "arguments": {"job_id": job_id}})
                     pr = read_resp(rp)
-                    self.assertFalse(pr["result"]["isError"])
+                    self.assertFalse(pr["result"]["isError"], f"poll_job 返回 isError: {pr['result']}")
                     pj = json.loads(pr["result"]["content"][0]["text"])
                     if pj["status"] in ("queued", "running"):
                         saw_running = True
@@ -601,7 +627,7 @@ class McpServerEndToEndTests(unittest.TestCase):
                 # get_review_summary 只读查 cr_id
                 rg = send("tools/call", {"name": "get_review_summary", "arguments": {"cr_id": cr_id}})
                 gs = read_resp(rg)
-                self.assertFalse(gs["result"]["isError"])
+                self.assertFalse(gs["result"]["isError"], f"get_review_summary 返回 isError: {gs['result']}")
                 self.assertEqual(json.loads(gs["result"]["content"][0]["text"])["cr_id"], cr_id)
 
                 # MCP 有正式规则裁决工具：本流程 verify_passed=true → PASS

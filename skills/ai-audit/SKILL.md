@@ -135,7 +135,7 @@ CI 或只想看确定性结论时，可改用**纯规则裁决**（不接收调�
 语义意见永远不进入 SARIF 的阻断退出码；详见 `docs/SARIF与GitHubAction.md`。
 
 - 四种 verdict：`approve`（合理可合）、`revise`（方向合理但必须改指定问题）、`reject`（不合理，建议退回/换方案）、`insufficient_evidence`（信息不足，说明缺什么）。
-- **工具会强制拦截（报错退出码 2）**：存在硬阻断、沙盒回归、或你列了 P0/P1 findings 时不能给 `approve`；给 `revise`/`reject` 必须至少写一条具体 finding。遇到拦截请如实改判 verdict 或解决问题后重审，不要改文件绕过。
+- **工具会强制拦截（报错退出码 2）**：存在硬阻断、沙盒回归、或你列了 P0/P1 findings 时不能给 `approve`；diff 模式未完成 `verify` 或 `verify_passed` 不为真（after 未全绿）时也只能给 `revise`/`reject`/`insufficient_evidence`，不能静态审阅直接放行。给 `revise`/`reject` 必须至少写一条具体 finding。同一 `cr_id` 重验后旧 `rule_verdict` 与旧 `final` 都会失效、报告重写，必须重新裁决/定稿。遇到拦截请如实改判 verdict 或解决问题后重审，不要改文件绕过。
 - `proposal` 方案评审的结论 `basis` 会标为 `proposal_only`、`verified_by_tests=false`，汇报时必须说明“这是方案层面判断，尚未跑代码验证”。
 
 ### 第 5 步：给用户做汇报
