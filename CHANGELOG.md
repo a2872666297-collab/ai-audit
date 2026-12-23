@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v1.6.0 — 2026-12-23
+- **rubric 升级 1.1 → 1.2**：`rubric/rubric.v1.json` 新增 3 个 Agent/LLM 专项检查项（按 flags 触发后才计分，总检查项 69 → 72）：
+  - `test-trajectory`（testing_evals，权重 2，trigger `has_agent`/`has_llm`）：评估同时覆盖结果与轨迹（工具选择、关键参数、调用顺序与交接）。
+  - `test-eval-isolation`（testing_evals，权重 1，trigger `has_llm`/`has_agent`）：评测集与调优隔离，保留留出集或固定回归基线，防过拟合。
+  - `data-memory-governance`（data_state，权重 1，trigger `has_agent`/`has_rag`）：记忆治理——区分会话状态/结构化事实/语义记忆/工件，记录来源与置信度，支持过期、修正与删除。
+- 自审档案同步：`audits/ai-audit/scoring.json` rubric_version → 1.2，`score` 重算（instrument.rubric_hash 更新）；本项目 flags 未触发新项，46 项适用集与 A/B/C/S（57.2/58.8/100.0/64.4）不变；报告标注 rubric 1.2 与口径升级说明；`round --save` 存第 6 轮（max_rounds 提醒已按规则忽略，不阻断）。
+- 新增 `tests/test_rubric_v12.py`（3 项：版本与新项结构、source/trigger 合法性、按 flags 激活/不激活），总测试 130 → 133。
+- 兼容说明：`audits/legacy-project` 等历史档案保留 rubric 1.1 原貌，不重验不追改；`bench` 12 夹具与独立校准复验通过。
+
+## v1.5.0 — 2026-12-23
+- 新增 Agent 工程实践线索（`deepchecks.agent_practice`，只读、可选、不计分）：`tools/auditlib/agent_practice.py` 扫描代码/配置/CI，输出 7 类线索——工具契约（schema/错误类型/读写分离）、有界循环（轮次/时长/token/成本上限与升级）、轨迹评估（工具调用与步骤断言）、评测隔离（留出集/回归基线）、记忆治理（TTL/来源/删除）、人工审批（不可逆动作确认）、确定性闸门（CI 前置客观检查）；每条附脱敏片段、文件行号、命中计数（区分测试/非测试）与 `maps_to` 现有 rubric 检查项；不修改 A/B/C、`required_deep_checks`、complete 门槛与历史档案。
+- 同步 AGENTS.md §3.5、README.md、docs/命令参考.md。
+- 经验库 `learning/lessons.jsonl` 新增 5 条通用实践条目（L001–L005，均标 candidate 并注明来源）：循环硬上限与重复失败停机、结果+轨迹双层评估、工具接口契约、评测留出集防过拟合、记忆来源/过期/删除。
+- **不吸收（弃）**：来源为视频字幕综合的「Learn/Guard/Review/Score」自定义四层命名、Claude Skills 专属的「技能加载三阶段」、强制「四类记忆各配一种存储」的硬方案、以及 `Gemini Neon 4` 这一非官方模型词序；这些都未写入 rubric、术语库或默认流程。
+
 ## v1.4.4 — 2026-12-23
 - 教学范围收紧为 AI 与工程化通用知识：AGENTS §8/§10/§12、`templates/lesson.md`、`templates/term.md`、`templates/report.md` §16、README、`docs/命令参考.md` 同步明确——严禁把本项目自定义概念、命名、分数体系或工具机制作为知识来教；每个专业术语必须给出可核查的一手出处。
 - `learning/glossary.jsonl` 移除 5 条 `project_custom` 条目（Cross-Agent Continuation Protocol、Run Bundle Manifest、Complexity Cost、Process Cost、Probe），剩余 30 条通用术语逐条补齐 NIST/IEEE/ISTQB/OWASP/OpenTelemetry/Anthropic/AWS/Oxford CEBM/arXiv 等一手出处。

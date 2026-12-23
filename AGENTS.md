@@ -46,7 +46,7 @@
 
 目标：一轮审计就把该看的看完、该问的问到。下列事项缺任何一项，完整度一律 `incomplete`，不得称为“完整审计通过”，不得把已知没查的东西用“下一轮/第二轮补”交付。
 
-1. **先跑深水区确定性检查**：scan / flags / acceptance / evalset 之后、checklist 之后、评分之前，必须运行 `auditkit deepchecks --slug <slug> [--target DIR]`，产出 `audits/<slug>/deepchecks.json`。没有它，`score` 直接判 incomplete。
+1. **先跑深水区确定性检查**：scan / flags / acceptance / evalset 之后、checklist 之后、评分之前，必须运行 `auditkit deepchecks --slug <slug> [--target DIR]`，产出 `audits/<slug>/deepchecks.json`。没有它，`score` 直接判 incomplete。其中 `deepchecks.agent_practice` 是 Agent 工程实践的可选线索（工具契约、有界循环、轨迹评估、评测隔离、记忆治理、人工审批、确定性闸门，映射到现有 rubric 检查项）：**线索不是结论**，不计分、不改 complete 门槛；未命中不代表项目没有该实践，命中也不等于已正确实现，仍须按 rubric 取 E1+ 证据并走五问。
 2. **deepchecks.required_deep_checks 逐项闭环**（对应 rubric 必评项，checklist 会把它们放进 scoring；全是 scored 才可能 complete）：
    - `module_cohesion` / `arch-cohesion`：必须给出上帝文件（≥800 行）、超大模块（>400 行）、高扇出/高扇入与职责混杂的明确结论；`arch-boundaries` 不能只看依赖检查通过就满分。
    - `state_coupling` / `arch-state-coupling`：模块级全局可变状态、隐式时序耦合（必须先调某函数）、被放行的循环依赖例外，都要有判断。

@@ -10,6 +10,8 @@
   "git_email": "a2872666297-collab@users.noreply.github.com",
   "branch": "main",
   "allow_hits": [
+    "tests/test_agent_practice.py::generic_assignment",
+    "tests/test_agent_practice.py::openai_style_key",
     "tests/test_agentchecks.py::generic_assignment",
     "tests/test_agentchecks.py::openai_style_key",
     "tests/test_auditkit.py::openai_style_key",

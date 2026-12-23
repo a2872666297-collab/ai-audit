@@ -24,7 +24,7 @@ ai-audit/
 ├── bench/cases.v1.json            # 12 个验收场景夹具与 26 条判断断言
 ├── learning/glossary.jsonl        # 通用术语库（30 条，每条含可核查出处）与 learning-log（教学日志）
 ├── docs/                          # 架构设计报告、命令参考、实现记录、竞品学习报告
-├── tests/                         # pytest/unittest 测试（125 项）
+├── tests/                         # pytest/unittest 测试（133 项）
 ├── pytest.ini                     # testpaths=tests；并行（-n auto）与临时目录隔离
 └── audits/<slug>/                 # 运行时审计档案（scan/profile/scoring/scores/report/findings/rounds/ledger/reviews…）
 ```
@@ -56,6 +56,8 @@ python tools/auditkit.py ledger --slug my-project --entry ledger-entry.json
 
 - **只读默认**：AUDIT 只写 `audits/<slug>/`；IMPLEMENT 需 `authorization.json`（allowed_paths/scope/acceptance/authorized_by）+ backup + plan + apply-check + verify + rollback。
 - **C 分适配度**：OE/UG 扣分须五问 + E1+ 证据 `supports` 绑定 + 反驳；`deepchecks.complexity_cost` 给出 module_count / gate_count / verify_wall_sec / instruction_chars 四类复杂度成本线索（阈值在 `config.json`，不直接扣分）。
+- **Agent 工程线索（v1.5.0，可选、不计分）**：`deepchecks.agent_practice` 只读扫描被审项目代码/配置/CI，给出 7 类线索（工具契约、有界循环、轨迹评估、评测隔离、记忆治理、人工审批、确定性闸门），每条附文件行号与映射的 rubric 检查项；线索不是结论、不改 A/B/C 与 complete 门槛，未命中不代表项目没有该实践。
+- **rubric 1.2（v1.6.0）**：新增 3 个按 flags 触发计分的检查项——`test-trajectory`（轨迹评估，权重 2）、`test-eval-isolation`（评测隔离/留出集，权重 1）、`data-memory-governance`（记忆治理，权重 1）；总检查项 69 → 72，未触发时不计分。
 - **流程成本**：`ledger` 支持 `change_commands` / `test_wall_sec` / `process_rounds` / `change_tokens`（`process_cost_accuracy` 标注精度），`ledger --summary` 输出 `process_cost`。
 - **交付索引**：`score`/`round` 自动维护 `audits/index.json` 与 `audits/<slug>/manifest.json`（产物路径 + sha256）。
 - **闭环探针（可选）**：`auditkit probe --slug <slug> --command "<验真命令>" --print-commands` 展示将追加的注释与命令，经确认后加 `--approve-commands --approved-by <确认人>` 在**临时副本**上运行，验证“编辑→绿灯”闭环；不改目标目录，结果写 `probe.json`。
@@ -75,7 +77,7 @@ python tools/auditkit.py ledger --slug my-project --entry ledger-entry.json
 ## 运行测试
 
 ```bash
-python -m pytest -q          # 并行（pytest.ini: addopts=-n auto，需 pytest + pytest-xdist；125 passed ≈15s）
+python -m pytest -q          # 并行（pytest.ini: addopts=-n auto，需 pytest + pytest-xdist；133 passed ≈16s）
 python -m unittest discover -s tests -v   # 标准库顺序执行（约 100s）
 ```
 

@@ -22,6 +22,7 @@ from .core import (
     redact_text, resolve_target, sha256_file, slug_ok_or_raise, walk_and_hash, write_json,
 )
 from .agentguard import summarize_coding_agent_surface
+from .agent_practice import agent_practice_payload
 from .audit_complexity import _complexity_cost_payload  # noqa: F401
 from .audit_graph import build_import_graph  # noqa: F401
 
@@ -263,8 +264,9 @@ def _deepchecks_payload(target: Path, slug: str, home: Path | None = None, adir:
         "delivery_index": delivery_index, "sibling_deliverable_groups": sibling_groups[:25],
         "documented_commands": commands,
         "complexity_cost": complexity_cost,
+        "agent_practice": agent_practice_payload(target),
         "required_deep_checks": required,
-        "note": "以上是确定性线索，必须逐项在评分/证据/报告中给出结论；缺失 deepchecks 或必评项未评会让完整度变为 incomplete",
+        "note": "以上是确定性线索，必须逐项在评分/证据/报告中给出结论；缺失 deepchecks 或必评项未评会让完整度变为 incomplete；agent_practice 段为可选线索，不计分、不改门槛",
     }
 
 
@@ -278,6 +280,7 @@ def cmd_deepchecks(args) -> int:
     m = payload["modules"]
     di = payload["delivery_index"]
     cc = payload.get("complexity_cost") or {}
+    ap = payload.get("agent_practice") or {}
     printed = {
         "slug": slug, "out": str(adir / "deepchecks.json"),
         "modules": {k: m[k] for k in ("code_files", "edges", "max_lines", "oversized_count", "god_count", "high_fanout_count")},
@@ -291,6 +294,10 @@ def cmd_deepchecks(args) -> int:
         "documented_commands": payload["documented_commands"][:10],
         "complexity_cost": {"metrics": {k: {"value": v.get("value"), "level": v.get("level")} for k, v in (cc.get("metrics") or {}).items()},
                             "cues": cc.get("cues", []), "not_measured": cc.get("not_measured", [])},
+        "agent_practice": {"scanned_files": ap.get("scanned_files"), "cue_found_count": ap.get("cue_found_count"),
+                           "cues": [{"id": c["id"], "status": c["status"], "hit_count": c["hit_count"],
+                                      "non_test": c["non_test_hit_count"], "test": c["test_hit_count"],
+                                      "maps_to": c["maps_to"], "files": c["files"][:4]} for c in (ap.get("cues") or [])]},
         "required_deep_checks": [x["id"] for x in payload["required_deep_checks"]],
     }
     print(json.dumps(printed, ensure_ascii=False, indent=2))

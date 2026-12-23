@@ -1,5 +1,5 @@
 {
-  "version": "1.1",
+  "version": "1.2",
   "name": "AI 工程审计通用 rubric",
   "levels": {
     "L0": 0,
@@ -234,6 +234,16 @@
           "source": "agent_practice"
         },
         {
+          "id": "data-memory-governance",
+          "title": "记忆治理：区分会话状态、结构化事实、语义记忆与原始工件，记录来源与置信度，支持过期、修正与删除",
+          "weight": 1,
+          "trigger": [
+            "has_agent",
+            "has_rag"
+          ],
+          "source": "agent_practice"
+        },
+        {
           "id": "data-checkpoint",
           "title": "长流程有 Checkpoint/Resume 或等价的断点续跑机制",
           "weight": 1,
@@ -395,6 +405,26 @@
           "weight": 2,
           "trigger": [
             "has_llm"
+          ],
+          "source": "llm_practice"
+        },
+        {
+          "id": "test-trajectory",
+          "title": "Agent 评估同时覆盖结果与轨迹：工具选择、关键参数、调用顺序与交接有断言，而非只看最终回复",
+          "weight": 2,
+          "trigger": [
+            "has_agent",
+            "has_llm"
+          ],
+          "source": "agent_practice"
+        },
+        {
+          "id": "test-eval-isolation",
+          "title": "评测集与调优隔离：保留未参与调参的留出集或固定回归基线，防止针对评测过拟合",
+          "weight": 1,
+          "trigger": [
+            "has_llm",
+            "has_agent"
           ],
           "source": "llm_practice"
         },
@@ -756,5 +786,6 @@
       "grade": "F",
       "min": 0
     }
-  ]
+  ],
+  "version_note": "1.2 新增 Agent/LLM 专项检查项（触发后才计分）：test-trajectory、test-eval-isolation、data-memory-governance"
 }
