@@ -24,7 +24,7 @@ DEFAULT_EXCLUDE_DIRS = {
     ".svelte-kit", ".turbo", ".parcel-cache", ".webpack", "dist", "build", "coverage",
     "htmlcov", ".cache", ".eggs", "site-packages", ".gradle", ".mvn", "target",
     ".bench-home", ".playwright-mcp", ".idea", ".vscode", ".terraform", ".pulumi",
-    ".serverless",
+    ".serverless", ".workbuddy",
 }
 DEFAULT_EXCLUDE_FILE_PATTERNS = (
     "*.pyc", "*.pyo", "*.pyd", ".DS_Store", "Thumbs.db", "*~", "*.log",

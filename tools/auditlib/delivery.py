@@ -13,6 +13,7 @@ ARTIFACTS = (
     ("report.md", "report"), ("scores.json", "scores"), ("evidence.jsonl", "evidence"),
     ("findings.json", "findings"), ("deepchecks.json", "deepchecks"), ("self-review.json", "self_review"),
     ("agentchecks.json", "agentchecks"), ("scoring.json", "scoring"),
+    ("probe.json", "probe"),
 )
 
 

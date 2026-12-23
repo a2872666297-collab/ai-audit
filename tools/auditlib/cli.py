@@ -19,7 +19,9 @@ from .scoring import (
     cmd_validate,
 )
 from .evaluation import cmd_acceptance, cmd_evalset, cmd_evaluate
-from .verification import cmd_apply_check, cmd_authorize, cmd_backup, cmd_plan, cmd_rollback, cmd_verify
+from .verification import (
+    cmd_apply_check, cmd_authorize, cmd_backup, cmd_plan, cmd_probe, cmd_rollback, cmd_verify,
+)
 from .teaching import cmd_glossary, cmd_library, cmd_teaching
 from .benchmark import cmd_bench
 from .review import cmd_review
@@ -216,6 +218,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model-channel", help="本次验证所用模型通道说明")
     p.add_argument("--accept-instrument-change", action="store_true", help="显式接受 rubric/验收标准哈希变化并继续对比")
     p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser("probe", help="在临时副本上做一次可撤销注释改动并运行验证命令，证明编辑→绿灯闭环（不写目标目录）")
+    p.add_argument("--slug", required=True)
+    p.add_argument("--target")
+    p.add_argument("--command", help="验证命令（字符串，按参数拆分，不经 shell）")
+    p.add_argument("--file", help="要追加探针注释的仓库内相对路径（可选，默认自动选一个源码文件）")
+    p.add_argument("--timeout", type=int, default=120)
+    p.add_argument("--print-commands", action="store_true", help="仅展示将改动的文件与命令，不执行")
+    p.add_argument("--approve-commands", action="store_true", help="用户已确认展示过的改动与命令")
+    p.add_argument("--approved-by", help="确认命令的用户/角色")
+    p.add_argument("--model-channel", help="本次验证所用模型通道说明")
+    p.set_defaults(func=cmd_probe)
 
     # ---- V4 ----
     p = sub.add_parser("teaching", help="记录或查看术语教学日志与薄弱项")
