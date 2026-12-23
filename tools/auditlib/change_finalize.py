@@ -130,10 +130,11 @@ def render_markdown(rec: dict) -> str:
     ]
     if rec.get("final"):
         fin = rec["final"]
+        ran_tests = bool((rec.get("verify") or {}).get("ran_after"))
         lines += [
             "## 1. 最终判定", "",
             f"- **结论**：{fin['verdict_label']}",
-            f"- **依据层级**：`{fin['basis']}`（经测试验证：`{fin['verified_by_tests']}`）",
+            f"- **依据层级**：`{fin['basis']}`（沙盒测试已执行：`{ran_tests}`；测试验证通过：`{fin['verified_by_tests']}`）",
             f"- **复核独立性**：复核人 `{fin['reviewer']}` ｜ 独立于候选作者：`{fin['independent_review']}`",
             "",
             fin["notes"], "",
@@ -180,7 +181,14 @@ def render_markdown(rec: dict) -> str:
         lines.append(f"- before 退出码：`{v.get('before_exit_code')}` ｜ after 退出码：`{v.get('after_exit_code')}`（{v.get('command_status')}）")
         lines.append(f"- 新增失败测试（回归）：{', '.join(v.get('regressions') or []) or '无'}")
         lines.append(f"- 修复的原有失败测试：{', '.join(v.get('fixed') or []) or '无'}")
+        if v.get("patch_error"):
+            lines.append(f"- 补丁应用失败原因（patch_error）：{v.get('patch_error')}")
         lines.append(f"- 架构新增硬问题：{', '.join(v.get('arch_hard_issues') or []) or '无'}")
+        vw = v.get("verify_warnings") or []
+        if vw:
+            lines.append("- 验证提示（verify_warnings，如模糊匹配或基线状态说明）：")
+            for w in vw:
+                lines.append(f"  - {w}")
     lines.append("")
 
     lines += ["## 5. 问题清单与建议", ""]

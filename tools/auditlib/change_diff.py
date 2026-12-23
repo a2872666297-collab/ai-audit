@@ -96,7 +96,7 @@ def parse_unified_diff(text: str) -> dict:
             flush_cur()
             cur = {"hunks": [], "old_path": None, "path": None, "new_file": False, "deleted_file": False}
             cur_hunk = None
-            m = re.match(r'^diff --git ("?a/.*?) ("?b/.*)$', line)
+            m = re.match(r'^diff --git ("?[ab]/.*?) ("?[ab]/.*?)$', line)
             if m:
                 cur["old_path"] = _clean_git_path(m.group(1))
                 cur["path"] = _clean_git_path(m.group(2))
@@ -119,15 +119,21 @@ def parse_unified_diff(text: str) -> dict:
             cur["is_binary"] = True
             cur_hunk = None
             continue
-        if line.startswith("--- ") and (cur is None or cur["hunks"] or cur.get("_saw_header")):
-            if cur is not None and cur.get("_saw_header"):
+        if line.startswith("--- "):
+            if cur is not None and (cur["hunks"] or cur.get("_saw_header")):
                 flush_cur()
-            cur = {"hunks": [], "old_path": None, "path": None, "new_file": False, "deleted_file": False, "_saw_header": True}
+                cur = {"hunks": [], "old_path": None, "path": None, "new_file": False, "deleted_file": False, "_saw_header": True}
+            elif cur is None:
+                cur = {"hunks": [], "old_path": None, "path": None, "new_file": False, "deleted_file": False, "_saw_header": True}
             cur["old_path"] = _clean_git_path(line[4:])
+            if cur["old_path"] is None and line[4:].split("\t", 1)[0].strip() == "/dev/null":
+                cur["new_file"] = True
             cur_hunk = None
             continue
         if line.startswith("+++ ") and cur is not None:
             cur["path"] = _clean_git_path(line[4:])
+            if cur["path"] is None and line[4:].split("\t", 1)[0].strip() == "/dev/null":
+                cur["deleted_file"] = True
             cur["_saw_header"] = True
             cur_hunk = None
             continue

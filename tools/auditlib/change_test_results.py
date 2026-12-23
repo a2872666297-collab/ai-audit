@@ -206,10 +206,24 @@ def collect_junit_results(root: Path, before_fp: dict[str, tuple[int, int]]) -> 
             "fail_count": len(failed) if used_files else None}
 
 
+def _test_id_canon_key(tid: str) -> str:
+    """统一为 JUnit 的 模块.类::方法 形式：pytest 路径式 tests/a.py::C::t → tests.a.C::t，JUnit 原串保持不变。"""
+    s = str(tid or "").strip()
+    if ".py::" in s and "::" in s:
+        p, rest = s.split(".py::", 1)
+        mod = p.replace("\\", "/").removesuffix("/__init__").replace("/", ".")
+        parts = rest.split("::")
+        if len(parts) == 1:
+            return f"{mod}::{parts[0]}"
+        return f"{mod}." + ".".join(parts[:-1]) + f"::{parts[-1]}"
+    return s
+
+
 def combine_step_result(text: str, exit_code: int | None, root: Path, before_fp: dict) -> dict:
     t = parse_test_output(text, exit_code)
     j = collect_junit_results(root, before_fp)
-    ids = set(t["failed_ids"]) | set(j["failed_ids"])
+    # Python 用例统一返回规范化点分 ID（pkg.mod.Class.test），保证跨文本/JUnit 去重与 before-after 差集一致
+    ids = {_test_id_canon_key(x) for x in (set(t["failed_ids"]) | set(j["failed_ids"]))}
     fail_count = t["fail_count"]
     if j["files"]:
         # JUnit 报告精确到用例，若报告数为 0 说明命令真的跑了 0 失败（但退出码非 0 由退出码判断回归）
@@ -219,5 +233,7 @@ def combine_step_result(text: str, exit_code: int | None, root: Path, before_fp:
         formats.append("junit-xml")
     if not formats and exit_code is not None:
         formats.append("exit-code-only")
+    if ids:
+        fail_count = max(fail_count or 0, len(ids))
     return {"failed_ids": ids, "fail_count": fail_count, "passed_count": t["passed_count"], "formats": formats,
             "junit_files": j["files"], "junit_total": j["total"]}
