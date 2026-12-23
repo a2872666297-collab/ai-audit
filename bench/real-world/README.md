@@ -52,4 +52,4 @@ python -m venv .rw-bench-venv
 
 ## 作者预录参考结果
 
-`reference-result.json` 与 `reference-result.md` 是作者在仓库对应 commit 上预录的一次真实运行结果（`recorded_by_author=true`），供你跟自己跑出来的结果对照；它**不代替**你自己复现。
+`reference-result.json` 与 [`reference-result.md`](reference-result.md) 是作者在对应 commit（见文件内 `ai_audit_commit` 字段）上预录的一次真实运行结果（`recorded_by_author=true`，临时目录路径已脱敏为 `<system-temp>`），供你跟自己跑出来的结果对照；它**不代替**你自己复现。预录结果为 6/6 计分、0 排除，好改动放行 3/3、坏改动抓出 3/3、误拒率 0、漏放率 0、门禁与独立基准一致率 6/6。
