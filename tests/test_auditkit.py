@@ -21,6 +21,7 @@ HOME = Path(__file__).resolve().parent.parent
 TOOL = HOME / "tools" / "auditkit.py"
 sys.path.insert(0, str(HOME / "tools"))
 import auditkit  # noqa: E402
+from _eval_fixture import bind_manual_b  # noqa: E402
 
 RUBRIC = json.loads((HOME / "rubric" / "rubric.v1.json").read_text(encoding="utf-8"))
 ACCEPTANCE = json.loads((HOME / "rubric" / "acceptance.v1.json").read_text(encoding="utf-8"))
@@ -588,6 +589,7 @@ class ToolIntegrationTests(unittest.TestCase):
               "supports": ["overengineering", "underengineering"],
               "collector": "tool:unittest", "created_at": "2026-12-18T10:00:00+08:00"}
         (adir / "evidence.jsonl").write_text(json.dumps(ev, ensure_ascii=False) + "\n", encoding="utf-8")
+        bind_manual_b(adir)
         scores = run_json(self.home, "score", "--slug", "simple")
         tpl = (HOME / "templates" / "report.md").read_text(encoding="utf-8")
         s = json.loads((adir / "scores.json").read_text(encoding="utf-8"))["scores"]

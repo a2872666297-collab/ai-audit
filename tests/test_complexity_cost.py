@@ -208,6 +208,8 @@ class ComplexityCategoryScoringTests(unittest.TestCase):
                 "supports": ["overengineering", "underengineering"], "collector": "unit",
                 "created_at": "2026-12-23T10:00:00+08:00"} for i in range(1, 13)]
         (adir / "evidence.jsonl").write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in evs) + "\n", encoding="utf-8")
+        from _eval_fixture import bind_manual_b
+        bind_manual_b(adir)
         return adir
 
     def _write_report(self, adir, scores):

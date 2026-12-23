@@ -28,6 +28,7 @@ from auditlib.change_diff import collect_git_diff, parse_unified_diff  # noqa: E
 from auditlib.change_patch import apply_unified_diff_to_tree  # noqa: E402
 from auditlib.change_review_core import collect_change_review  # noqa: E402
 from auditlib.change_finalize import finalize_change_review  # noqa: E402
+from auditlib.change_adjudicate import adjudicate_change_review  # noqa: E402
 from auditlib.change_verify import run_review_verify  # noqa: E402
 from auditlib.bridge_integrate import install_all, mcp_config_snippet, render_skill_text, uninstall_all  # noqa: E402
 
@@ -321,6 +322,114 @@ class ReviewChangeSandboxVerifyTests(unittest.TestCase):
         self.assertTrue(v["patch_applied"])
 
 
+@unittest.skipUnless(GIT_AVAILABLE, "git 不可用")
+class RuleAdjudicationTests(unittest.TestCase):
+    """纯规则裁决：不调用方 verdict，未验证=BLOCKED，硬门禁=FAIL，全绿=PASS。"""
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.home = self.tmp / "ai-home"
+        self.home.mkdir()
+        self.proj = make_git_target(self.tmp, "app")
+        self.pytest_cmd = f'"{sys.executable}" -m pytest -q -p no:cacheprovider'
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _cli(self, *args):
+        return subprocess.run([sys.executable, str(HOME / "tools" / "auditkit.py"),
+                               "--home", str(self.home), *args],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+
+    def test_unverified_diff_is_blocked_not_approved(self):
+        write(self.proj / "calc.py", "def add(a, b):\n    return a + b\n\ndef sub(a, b):\n    return a - b\n")
+        rec = collect_change_review(self.home, target_arg=str(self.proj), goal="新增 sub")
+        out = adjudicate_change_review(self.home, rec["slug"], rec["cr_id"])
+        self.assertEqual(out["status"], "BLOCKED")
+        self.assertEqual(out["verdict"], "insufficient_evidence")
+        self.assertEqual(out["exit_code"], 2)
+        self.assertIn("尚未完成沙盒回归验证", " ".join(out["reasons"]))
+        p = self._cli("review-change", "adjudicate", "--cr-id", rec["cr_id"])
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["status"], "BLOCKED")
+
+    def test_static_blocker_is_fail_even_without_verify(self):
+        write(self.proj / "leak.py", "api_key = '" + "sk-" + "q" * 30 + "'\n")
+        rec = collect_change_review(self.home, target_arg=str(self.proj), author="writer")
+        out = adjudicate_change_review(self.home, rec["slug"], rec["cr_id"])
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["exit_code"], 1)
+        self.assertTrue(out["hard_blockers"])
+        sarif_path = self.tmp / "blocked.sarif"
+        p = self._cli("sarif", "--slug", rec["slug"], "--cr-id", rec["cr_id"], "--out", str(sarif_path))
+        self.assertEqual(p.returncode, 1, p.stderr)
+        doc = json.loads(sarif_path.read_text(encoding="utf-8"))
+        ids = {r["ruleId"] for r in doc["runs"][0]["results"]}
+        self.assertIn("AIAUD003", ids)
+
+    def test_verified_green_change_passes_by_rules_alone(self):
+        write(self.proj / "calc.py", "def add(a, b):\n    return a + b\n\ndef mul(a, b):\n    return a * b\n")
+        write(self.proj / "tests" / "test_calc.py",
+              "from calc import add, mul\n\ndef test_add():\n    assert add(1, 2) == 3\n\ndef test_mul():\n    assert mul(2, 3) == 6\n")
+        rec = collect_change_review(self.home, target_arg=str(self.proj), goal="新增 mul")
+        rc = run_review_verify(self.home, rec["slug"], rec["cr_id"], self.pytest_cmd,
+                               approve_commands=True, approved_by="user")
+        self.assertEqual(rc, 0)
+        out = adjudicate_change_review(self.home, rec["slug"], rec["cr_id"])
+        self.assertEqual(out["status"], "PASS")
+        self.assertEqual(out["verdict"], "approve")
+        self.assertTrue(out["verified_by_tests"])
+        p = self._cli("review-change", "adjudicate", "--cr-id", rec["cr_id"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        # 规则裁决写盘，且 show 摘要能看到
+        rec_now = json.loads((self.home / "audits" / rec["slug"] / "change-reviews" / f"{rec['cr_id']}.json").read_text(encoding="utf-8"))
+        self.assertEqual(rec_now["rule_verdict"]["status"], "PASS")
+
+    def test_non_regressive_but_not_all_green_is_blocked_not_pass(self):
+        # 基线自带一个失败测试：改动没有新增回归，但 after 仍非全绿 → 规则层不能判 PASS
+        write(self.proj / "tests" / "test_calc.py",
+              "from calc import add\n\ndef test_add():\n    assert add(1, 2) == 3\n\ndef test_old_failure():\n    assert False\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.proj, check=True)
+        subprocess.run(["git", "commit", "-qm", "baseline has a known failure"], cwd=self.proj,
+                       check=True, capture_output=True)
+        write(self.proj / "calc.py", "def add(a, b):\n    return a + b\n\ndef mul(a, b):\n    return a * b\n")
+        rec = collect_change_review(self.home, target_arg=str(self.proj), goal="新增 mul")
+        run_review_verify(self.home, rec["slug"], rec["cr_id"], self.pytest_cmd,
+                          approve_commands=True, approved_by="user")
+        out = adjudicate_change_review(self.home, rec["slug"], rec["cr_id"])
+        self.assertEqual(out["status"], "BLOCKED")
+        self.assertTrue(out["verify_summary"]["regression_free"])
+        self.assertFalse(out["verify_summary"]["verify_passed"])
+
+    def test_reverify_invalidates_previous_pass(self):
+        # 先全绿拿 PASS，再用一个必然非全绿的命令重验；旧 PASS 不得被 sarif 沿用
+        write(self.proj / "calc.py", "def add(a, b):\n    return a + b\n\ndef mul(a, b):\n    return a * b\n")
+        write(self.proj / "tests" / "test_calc.py",
+              "from calc import add, mul\n\ndef test_add():\n    assert add(1, 2) == 3\n\ndef test_mul():\n    assert mul(2, 3) == 6\n")
+        rec = collect_change_review(self.home, target_arg=str(self.proj), goal="新增 mul")
+        self.assertEqual(run_review_verify(self.home, rec["slug"], rec["cr_id"], self.pytest_cmd,
+                                           approve_commands=True, approved_by="user"), 0)
+        first = adjudicate_change_review(self.home, rec["slug"], rec["cr_id"])
+        self.assertEqual(first["status"], "PASS")
+        # 同一 cr 重验为未全绿（-k 不匹配 → pytest exit 5）
+        bad_cmd = f'"{sys.executable}" -m pytest -q -p no:cacheprovider -k no_such_test_zz'
+        rc = run_review_verify(self.home, rec["slug"], rec["cr_id"], bad_cmd,
+                               approve_commands=True, approved_by="user")
+        self.assertNotEqual(rc, 0)
+        rec_path = self.home / "audits" / rec["slug"] / "change-reviews" / f"{rec['cr_id']}.json"
+        rec_now = json.loads(rec_path.read_text(encoding="utf-8"))
+        self.assertNotIn("rule_verdict", rec_now, "重验后旧规则裁决必须被清除")
+        self.assertFalse(rec_now["verify"]["verify_passed"])
+        sarif_path = self.tmp / "reverify.sarif"
+        p = self._cli("sarif", "--slug", rec["slug"], "--cr-id", rec["cr_id"], "--out", str(sarif_path))
+        self.assertEqual(p.returncode, 1, p.stderr)
+        doc = json.loads(sarif_path.read_text(encoding="utf-8"))
+        self.assertNotEqual(doc["runs"][0]["properties"]["ruleStatus"], "PASS")
+        self.assertTrue(doc["runs"][0]["results"])
+        rec_after = json.loads(rec_path.read_text(encoding="utf-8"))
+        self.assertEqual(rec_after["rule_verdict"]["status"], "FAIL")
+
+
 def rec_verify(home: Path, slug: str, cr_id: str) -> dict:
     p = home / "audits" / slug / "change-reviews" / f"{cr_id}.json"
     return json.loads(p.read_text(encoding="utf-8"))["verify"]
@@ -435,7 +544,9 @@ class McpServerEndToEndTests(unittest.TestCase):
                 rid_tl = send("tools/list")
                 tl = read_resp(rid_tl)["result"]["tools"]
                 names = {t["name"] for t in tl}
-                self.assertEqual(names, {"precheck", "review_change_collect", "get_review_summary", "start_change_verify", "poll_job"})
+                self.assertEqual(names, {"precheck", "review_change_collect", "get_review_summary",
+                                         "review_change_adjudicate", "review_change_finalize",
+                                         "start_change_verify", "poll_job"})
                 by_name = {t["name"]: t for t in tl}
                 self.assertIn("approved_by", by_name["start_change_verify"]["inputSchema"]["required"])
                 self.assertTrue(by_name["poll_job"]["annotations"]["readOnlyHint"])
@@ -492,6 +603,32 @@ class McpServerEndToEndTests(unittest.TestCase):
                 gs = read_resp(rg)
                 self.assertFalse(gs["result"]["isError"])
                 self.assertEqual(json.loads(gs["result"]["content"][0]["text"])["cr_id"], cr_id)
+
+                # MCP 有正式规则裁决工具：本流程 verify_passed=true → PASS
+                ra = send("tools/call", {"name": "review_change_adjudicate", "arguments": {"cr_id": cr_id}})
+                ar = read_resp(ra)
+                self.assertFalse(ar["result"]["isError"], ar)
+                adjudicated = json.loads(ar["result"]["content"][0]["text"])
+                self.assertEqual(adjudicated["status"], "PASS")
+                # MCP 有正式语义定稿工具：不再只能口头转述
+                rf = send("tools/call", {"name": "review_change_finalize", "arguments": {
+                    "cr_id": cr_id, "verdict": "approve", "reviewer": "mcp-reviewer",
+                    "assessment": {"notes": "测试命令成功且无回归", "findings": []}}})
+                fr = read_resp(rf)
+                self.assertFalse(fr["result"]["isError"], fr)
+                finalized = json.loads(fr["result"]["content"][0]["text"])
+                self.assertEqual(finalized["verdict"], "approve")
+                self.assertTrue(finalized["verified_by_tests"])
+                # MCP finalize 仍不能绕过硬门禁：approve 带 P1 发现应被拒
+                rc2 = send("tools/call", {"name": "review_change_collect", "arguments": {"target": str(proj), "goal": "未验证"}})
+                cr2 = json.loads(read_resp(rc2)["result"]["content"][0]["text"])["cr_id"]
+                rf2 = send("tools/call", {"name": "review_change_finalize", "arguments": {
+                    "cr_id": cr2, "verdict": "approve", "reviewer": "mcp-reviewer",
+                    "assessment": {"notes": "强行通过", "findings": [
+                        {"priority": "P1", "title": "未验证改动", "detail": "没有沙盒回归证据",
+                         "file": "extra.py", "evidence": "diff"}]}}})
+                rf2_resp = read_resp(rf2)
+                self.assertTrue(rf2_resp["result"]["isError"])
 
                 # EOF 关闭后进程干净退出
                 proc.stdin.close()

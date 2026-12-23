@@ -146,6 +146,17 @@ def render_markdown(rec: dict) -> str:
     else:
         lines += ["## 1. 最终判定", "", "尚未 finalize（仅完成确定性检查/沙盒验证；如需语义判定请运行 review-change finalize）。", ""]
 
+    rv = rec.get("rule_verdict")
+    if rv:
+        lines += [
+            "### 规则层确定性裁决（不接收宿主 AI 的 verdict）", "",
+            f"- **状态**：`{rv.get('status')}`（映射语义结论：`{rv.get('verdict')}`，退出码 {rv.get('exit_code')}）",
+            f"- **依据**：`{rv.get('basis')}` ｜ 沙盒测试通过：`{rv.get('verified_by_tests')}`",
+        ]
+        for reason in rv.get("reasons") or []:
+            lines.append(f"  - {reason}")
+        lines.append("")
+
     lines += ["## 2. 改动规模与文件", ""]
     if rec["mode"] == "proposal":
         lines.append(f"方案文件摘要见 `{(rec.get('artifacts') or {}).get('proposal_file', '')}`，长度 {((rec.get('proposal') or {}).get('chars'))} 字符。")

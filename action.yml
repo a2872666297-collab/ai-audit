@@ -1,0 +1,167 @@
+name: ai-audit deterministic change gate
+description: >-
+  Collect a PR diff, run sandbox regression tests, apply the pure-rule
+  adjudication and export deterministic findings as SARIF 2.1.0.
+  Semantic AI opinions never decide this action's exit code.
+author: ai-audit
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  target:
+    description: Project directory to review (relative to the workspace or absolute)
+    required: false
+    default: "."
+  slug:
+    description: Audit archive slug (written only under ai-audit's own audits/ directory)
+    required: false
+    default: "github-pr"
+  base:
+    description: "Git base ref to diff against (for pull_request: origin/${{ github.base_ref }})"
+    required: false
+    default: ""
+  diff-file:
+    description: Use an existing unified diff file instead of git (mutually exclusive with base/staged)
+    required: false
+    default: ""
+  staged:
+    description: Review only git staged changes ("true"/"false")
+    required: false
+    default: "false"
+  command:
+    description: >-
+      Exact test command to run in the isolated before/after sandbox.
+      Leave empty to get BLOCKED (fail-closed) for a diff; the workflow file
+      is the user's explicit approval of this exact command in CI.
+    required: false
+    default: ""
+  timeout:
+    description: Sandbox test timeout in seconds
+    required: false
+    default: "180"
+  goal:
+    description: Declared purpose of the change (for the audit record)
+    required: false
+    default: ""
+  allowed-paths:
+    description: Space-separated allowed path prefixes/globs for this change
+    required: false
+    default: ""
+  author:
+    description: Author identifier recorded for the reviewed change
+    required: false
+    default: "github-pr"
+  upload-sarif:
+    description: Upload SARIF with github/codeql-action/upload-sarif (needs security-events write)
+    required: false
+    default: "false"
+
+outputs:
+  cr-id:
+    description: Change-review record id
+    value: ${{ steps.collect.outputs.cr_id }}
+  rule-status:
+    description: Deterministic verdict PASS / FAIL / BLOCKED
+    value: ${{ steps.adjudicate.outputs.rule_status }}
+  verdict:
+    description: Semantic verdict label mapped from the rule status
+    value: ${{ steps.adjudicate.outputs.verdict }}
+  sarif-file:
+    description: Absolute path of the generated SARIF 2.1.0 file
+    value: ${{ steps.sarif.outputs.sarif_file }}
+
+runs:
+  using: composite
+  steps:
+    - id: collect
+      name: Collect change and deterministic static checks
+      shell: bash
+      env:
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_SLUG: ${{ inputs.slug }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_DIFF_FILE: ${{ inputs['diff-file'] }}
+        INPUT_STAGED: ${{ inputs.staged }}
+        INPUT_GOAL: ${{ inputs.goal }}
+        INPUT_ALLOWED_PATHS: ${{ inputs['allowed-paths'] }}
+        INPUT_AUTHOR: ${{ inputs.author }}
+      run: |
+        set -euo pipefail
+        out="$RUNNER_TEMP/ai-audit-collect.json"
+        args=(review-change collect --target "$INPUT_TARGET" --slug "$INPUT_SLUG" --author "$INPUT_AUTHOR" --goal "$INPUT_GOAL")
+        if [ -n "$INPUT_BASE" ]; then args+=(--base "$INPUT_BASE"); fi
+        if [ -n "$INPUT_DIFF_FILE" ]; then args+=(--diff "$INPUT_DIFF_FILE"); fi
+        if [ "$INPUT_STAGED" = "true" ]; then args+=(--staged); fi
+        if [ -n "$INPUT_ALLOWED_PATHS" ]; then
+          read -r -a allowed <<< "$INPUT_ALLOWED_PATHS"
+          args+=(--allowed-paths "${allowed[@]}")
+        fi
+        python3 "$GITHUB_ACTION_PATH/tools/auditkit.py" "${args[@]}" > "$out"
+        cat "$out"
+        python3 -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); print("cr_id="+d["cr_id"])' "$out" >> "$GITHUB_OUTPUT"
+
+    - id: verify
+      name: Sandbox before/after regression verification
+      if: ${{ inputs.command != '' }}
+      shell: bash
+      env:
+        CR_ID: ${{ steps.collect.outputs.cr_id }}
+        INPUT_SLUG: ${{ inputs.slug }}
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+      run: |
+        set -uo pipefail
+        python3 "$GITHUB_ACTION_PATH/tools/auditkit.py" review-change verify \
+          --cr-id "$CR_ID" --slug "$INPUT_SLUG" --command "$INPUT_COMMAND" \
+          --timeout "$INPUT_TIMEOUT" --approve "github-actions-workflow" \
+          > "$RUNNER_TEMP/ai-audit-verify.json" || true
+        cat "$RUNNER_TEMP/ai-audit-verify.json"
+
+    - id: adjudicate
+      name: Pure-rule adjudication (PASS / FAIL / BLOCKED)
+      shell: bash
+      env:
+        CR_ID: ${{ steps.collect.outputs.cr_id }}
+        INPUT_SLUG: ${{ inputs.slug }}
+      run: |
+        set +e
+        python3 "$GITHUB_ACTION_PATH/tools/auditkit.py" review-change adjudicate \
+          --cr-id "$CR_ID" --slug "$INPUT_SLUG" > "$RUNNER_TEMP/ai-audit-rule.json"
+        rc=$?
+        set -e
+        cat "$RUNNER_TEMP/ai-audit-rule.json"
+        python3 -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); print("rule_status="+str(d.get("status"))); print("verdict="+str(d.get("verdict")))' "$RUNNER_TEMP/ai-audit-rule.json" >> "$GITHUB_OUTPUT"
+        echo "AI_AUDIT_RULE_RC=$rc" >> "$GITHUB_ENV"
+        echo "AI_AUDIT_RULE_STATUS=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1],encoding="utf-8")).get("status",""))' "$RUNNER_TEMP/ai-audit-rule.json")" >> "$GITHUB_ENV"
+
+    - id: sarif
+      name: Export deterministic findings as SARIF 2.1.0
+      shell: bash
+      env:
+        CR_ID: ${{ steps.collect.outputs.cr_id }}
+        INPUT_SLUG: ${{ inputs.slug }}
+      run: |
+        set -euo pipefail
+        out="$RUNNER_TEMP/ai-audit.sarif"
+        python3 "$GITHUB_ACTION_PATH/tools/auditkit.py" sarif --slug "$INPUT_SLUG" --cr-id "$CR_ID" \
+          --out "$out" --fail-on none > "$RUNNER_TEMP/ai-audit-sarif-summary.json"
+        cat "$RUNNER_TEMP/ai-audit-sarif-summary.json"
+        echo "sarif_file=$out" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF to GitHub code scanning
+      if: ${{ inputs['upload-sarif'] == 'true' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.sarif.outputs.sarif_file }}
+        category: ai-audit
+
+    - name: Apply deterministic gate exit code
+      if: always()
+      shell: bash
+      run: |
+        rc="${AI_AUDIT_RULE_RC:-2}"
+        status="${AI_AUDIT_RULE_STATUS:-BLOCKED}"
+        echo "AI-AUDIT deterministic verdict: $status (exit $rc)"
+        echo "Semantic comments are advisory only and do not change this gate."
+        exit "$rc"

@@ -69,18 +69,19 @@ python tools/auditkit.py integrate print-mcp-config --client workbuddy   # 也�
   - 多语言测试解析：支持 JUnit XML 报告前后对比及 pytest/unittest/Jest/Vitest/Node `node --test`/Go test/Maven/Gradle/Rust 文本格式，识别具体新增失败用例。
   - 审批一步完成：用户未同意跑命令时用 `--print-commands` 预览；用户已同意时直接加 `--approve <确认人>` 一步执行（同样适用于 `verify`、`probe`、`intake sandbox`）。
   - 合并判定：`finalize` 在存在路径越界/密钥硬阻断、沙盒回归、架构硬问题或 P0/P1 finding 时**拒绝 `approve`**；方案评审标 `proposal_only` 且 `verified_by_tests=false`。
-- **MCP**：`tools/mcp_server.py` 提供 `precheck`、`review_change_collect`、`get_review_summary`、`start_change_verify`（后台异步 job，防宿主超时）、`poll_job`。WorkBuddy 在 `~/.workbuddy/mcp.json` 合并配置后须到**连接器管理页右上角自定义连接器入口点「信任」**。
+- **MCP**：`tools/mcp_server.py` 提供 `precheck`、`review_change_collect`、`get_review_summary`、`review_change_adjudicate`（v1.12 纯规则裁决）、`review_change_finalize`（v1.12 正式落盘语义结论）、`start_change_verify`（后台异步 job，防宿主超时）、`poll_job`。WorkBuddy 在 `~/.workbuddy/mcp.json` 合并配置后须到**连接器管理页右上角自定义连接器入口点「信任」**。
 
 ## 其他核心能力
 
 - **只读与证据纪律**：AUDIT 只写 `audits/<slug>/`；IMPLEMENT 需 `authorization.json` + `backup` + `plan` + `apply-check` + `verify` + 受范围约束的 `rollback`；findings 关单必须非作者独立复核（`review`）。
 - **独立复核的真实边界（不夸大）**：`review` 强制 `reviewer != author`（身份字段不同）、`reviewer_context` 与关单记录落盘，属于**流程与记录门禁**；代码不能密码学证明两个身份背后真的是不同实体（拦不住人故意填两个假名）。真正独立性需调用方在宿主层用独立子代理、独立会话或不同模型执行复核。
+- **v1.12 防手改 + CI 阻断**：① **B 类产出符合度绑定**——`evaluate --apply` 写原始结果快照，`score`/`validate` 用同一纯函数复算并逐项锁定 B 准则 state/level/证据集合/覆盖率；只手改 `scoring.json` 把全 fail 样本抬成 L3、单侧追加更强证据、篡改 `evaluation.json`/结果快照、冻结样本 sha256 过期都会报错拒绝（`tests/test_b_evaluation_binding.py` 为原漏洞回归）。保留有证据支撑的显式 `level_override`：全部样本 pass 时可凭 E4 真实使用/效果证据升 L4，建议 L0/未检查时可凭理由与证据记 L1（仅草稿）；无理由/等级证据不符仍拒绝。② **`review-change adjudicate`** 纯规则裁决 PASS/FAIL/BLOCKED（退出码 0/1/2，未验证 fail-closed），MCP 亦有正式裁决与 finalize 工具；同一条记录重新 verify 后旧规则裁决自动失效并重算。③ **SARIF 2.1.0 + GitHub Action**：`auditkit sarif` 导出 12 条规则（error/note 分级、仓库相对 URI），根 `action.yml` 串起 collect→verify→adjudicate→sarif→可选 upload-sarif→按退出码阻断；语义意见不进入退出码。见 [`docs/SARIF与GitHubAction.md`](docs/SARIF与GitHubAction.md) 与 [`examples/github-action-pr-gate.yml`](examples/github-action-pr-gate.yml)。④ **独立性分档披露**：新复核记录必填 `independence_level`（同上下文自审 / 同模型独立上下文 / 跨模型外部评审 / 外部人类评审），自审表如实标"同上下文自审"；同上下文自审不能关 finding；本地 `R-004` 补标为「同模型独立上下文」。⑤ **注入线索扫描只告警不阻断**：`scan`/`injection-scan` 确定性发现覆盖指令/索要满分/零宽字符/隐藏注释等线索写入 `injection-scan.json`，但绝不中止审计（拒绝"命中即阻断"的 DoS 药方）。⑥ **公开基准工作流**：`.github/workflows/benchmark.yml` 在 GitHub 官方 runner 自动跑 12 个 real-world 案例，写公开 Step Summary 与原始 JSON artifact。
 - **改动审查防削弱硬门禁（v1.11）**：除路径/密钥/越界/沙盒回归外，补丁若删除测试文件或净减少测试断言/用例，默认硬拦截 `approve`（防“改坏源码同时删测试骗过沙盒”）；合理删减测试须裁判在 `test_changes_justification` 写明理由并在报告中公开留痕。支持 Python / Go（含包级与编译失败）/ JavaScript / Rust / Java 等多语言测试解析。
 - **可公开复现的真实改动门禁基准**：`bench/real-world/` 提供 12 个固定真实开源案例（6 好 6 坏，横跨 Python / Go / JavaScript，覆盖上游修复/回退、基线已有真实失败时的新旧区分、测试篡改掩盖 bug），只跑确定性沙盒与固定规则、不调 LLM，直接对账沙盒外独立测试 ground truth 的放行率/抓出率/误拒率/漏放率（详见 [`bench/real-world/README.md`](bench/real-world/README.md)，含预录参考结果）。该基准不冒充 LLM 语义判断准确率或人工金标准证明。
 - **公开 CI 与外部评审回应**：除上方 CI 徽章外，以下公开运行可直接点验：v1.10.0（[`2ab6d11` CI #51323495082`](https://github.com/a2872666297-collab/ai-audit/actions/runs/51323495082)）、[`20c1df9` CI #51337166833](https://github.com/a2872666297-collab/ai-audit/actions/runs/51337166833)、[`882cf8a` CI #51341325679](https://github.com/a2872666297-collab/ai-audit/actions/runs/51341325679)，最新提交实时 CI 见 [Actions 页面](https://github.com/a2872666297-collab/ai-audit/actions)。2026-12-23 两轮外部第三方独立评估（6.8/10 → 7.5/10）的认账、独立取舍与纠偏记录见 [`docs/外部评审与回应.md`](docs/外部评审与回应.md)。
 - **知识摄入闭环（v1.8）**：`auditkit intake` 把外部资料按「出处/查重核验 → 临时副本沙盒 → 独立复核 → 备份合并（validate 不过自动恢复）」受控合并进术语库/经验/rubric；`patrol` 只产候选清单，绝不自动改规则。联网检索统一走本机 `agent-reach`（`allow_web_verification` 默认 true，外发仅限公开检索词与公开 URL）。
 - **基准与校准**：`bench --run ... --require-calibrated` 含 12 个场景、37 条确定性断言与 26 条判断断言；无审计产物时判断断言如实为 `pending`，校准须由非产出作者的独立复核人签署。
-- **教学与术语库**：先汇报再上课，只讲有出处的 AI/工程通用知识（规则详见 `AGENTS.md` §8）。
+- **教学与术语库（v1.12 默认旁路）**：默认只审计不主动开课；用户只输入术语名或明确要求讲解时才开课（规则详见 `AGENTS.md` §8），报告第 16 节未触发时写「本次未触发教学」并保留标题兼容。
 - **明确不包含**：Web 控制台、数据库、消息队列、向量库、多 Agent 编排、内置付费模型 API 调用。
 
 ## 开发与测试、发布

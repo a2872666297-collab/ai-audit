@@ -1,0 +1,41 @@
+# 示例：把 ai-audit 的确定性改动门禁接到 pull_request。
+# 复制到消费方仓库的 .github/workflows/ 后，按项目调整 setup-python / 依赖安装 / command。
+# 语义层 AI 意见不应改变这里的退出码；它只能作为 PR 评论附注。
+name: ai-audit PR deterministic gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write   # 仅 upload-sarif: true 时需要；fork PR 只读 token 可改为 false
+
+jobs:
+  review-change:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch PR base
+        run: git fetch origin "${{ github.base_ref }}" --depth=1
+
+      - name: Install test runner (adapt to your project)
+        run: python -m pip install --upgrade pip pytest
+
+      - name: ai-audit deterministic change gate
+        uses: a2872666297-collab/ai-audit@main   # 生产使用请固定到发布 tag 或 commit SHA
+        with:
+          base: origin/${{ github.base_ref }}
+          slug: ai-audit-pr-${{ github.event.pull_request.number }}
+          goal: "PR #${{ github.event.pull_request.number }}"
+          author: github-pr
+          command: "python -m pytest -q -p no:cacheprovider"
+          timeout: "180"
+          upload-sarif: "true"

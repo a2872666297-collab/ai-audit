@@ -323,6 +323,12 @@ def _build_self_review(home: Path, adir: Path, scoring: dict, result: dict, evid
         "findings": {"total": len(flist), "open_p0": (result.get("findings_summary") or {}).get("open_p0", []),
                      "refuted_or_downgraded": [x for x in refuted if x], "anti_patterns": len(anti)},
         "completeness": result.get("completeness"), "verdict": result.get("verdict"),
+        "independence": {
+            "level": "self_same_context",
+            "label": "同上下文自审",
+            "independent": False,
+            "note": "本表由作者上下文自动生成，只是轻量自审，不是独立复核；不能替代 auditkit review 的独立复核与关单记录。",
+        },
         "unverified": {
             "dimension_items": [f"{u['dimension']}/{u['item']}" for u in result["unverified"]["dimension_items"]],
             "output_criteria": [u["criterion"] for u in result["unverified"]["output_criteria"]],

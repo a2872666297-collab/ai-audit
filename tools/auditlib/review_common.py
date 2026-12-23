@@ -28,6 +28,26 @@ _FINDING_STATUSES = {"open", "fixed", "accepted", "closed", "false_positive"}
 _FINDING_ID_RE = re.compile(r"^F-(\d+)$")
 _REVIEW_ID_RE = re.compile(r"^R-(\d+)$")
 
+# 独立性档位（声明式披露，不是密码学身份证明）：
+#   self_same_context          同上下文自审（作者自己）
+#   same_model_independent_context  同模型独立上下文（独立子代理/会话，但底层模型相同）
+#   cross_model_external       跨模型外部评审
+#   human_external             外部人类评审
+INDEPENDENCE_LABELS = {
+    "self_same_context": "同上下文自审",
+    "same_model_independent_context": "同模型独立上下文",
+    "cross_model_external": "跨模型外部评审",
+    "human_external": "外部人类评审",
+}
+INDEPENDENCE_ALIASES = {v: k for k, v in INDEPENDENCE_LABELS.items()}
+
+
+def _norm_independence(value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    s = value.strip()
+    return s if s in INDEPENDENCE_LABELS else INDEPENDENCE_ALIASES.get(s)
+
 
 def _norm_verdict(value) -> str | None:
     if not isinstance(value, str):
@@ -84,7 +104,8 @@ def _str_list(value, nonempty_item: bool = True) -> list[str] | None:
     return out
 
 
-def _validate_common(rec: dict, evidence_ids: set | None, errors: list, label: str) -> None:
+def _validate_common(rec: dict, evidence_ids: set | None, errors: list, label: str,
+                     require_independence: bool = False) -> None:
     author = rec.get("author")
     reviewer = rec.get("reviewer")
     if not _nonempty_str(author):
@@ -113,6 +134,15 @@ def _validate_common(rec: dict, evidence_ids: set | None, errors: list, label: s
     stage = rec.get("stage", "initial")
     if stage not in _REVIEW_STAGES:
         errors.append(f"{label} 的 stage 只能是 initial 或 re-review")
+    ind = rec.get("independence_level")
+    if ind is None or str(ind).strip() == "":
+        if require_independence:
+            errors.append(
+                f"{label} 缺少 independence_level（必须如实披露独立性档位: "
+                + " / ".join(INDEPENDENCE_LABELS) + "）"
+            )
+    elif _norm_independence(ind) is None:
+        errors.append(f"{label} 的 independence_level={ind!r} 不在允许档位: " + " / ".join(INDEPENDENCE_LABELS))
 
 
 def _next_finding_id(flist: list[dict], taken: set) -> str:
@@ -132,7 +162,7 @@ def _next_finding_id(flist: list[dict], taken: set) -> str:
 
 
 def _validate_persisted_record(rec: dict, evidence_ids: set | None, errors: list, label: str) -> None:
-    _validate_common(rec, evidence_ids, errors, label)
+    _validate_common(rec, evidence_ids, errors, label, require_independence=False)
     if not _nonempty_str(rec.get("review_id")):
         errors.append(f"{label} 缺少 review_id")
     if not _nonempty_str(rec.get("reviewed_at")):

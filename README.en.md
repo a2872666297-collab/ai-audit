@@ -64,7 +64,7 @@ python tools/auditkit.py integrate print-mcp-config --client workbuddy   # also:
 ```
 
 - **Skill**: harnesses sharing `~/.agents/skills/` can simply be asked: *"Use ai-audit to review whether the last change is safe to merge."*
-- **MCP server** (`tools/mcp_server.py`): stdio server with 5 tools — `precheck`, `review_change_collect`, `get_review_summary`, `start_change_verify` (async background job to avoid host timeouts), `poll_job`. Merge `print-mcp-config` output into your client's MCP config; in WorkBuddy, open Connector Management and click **Trust** on `ai-audit`.
+- **MCP server** (`tools/mcp_server.py`): stdio server with 7 tools — `precheck`, `review_change_collect`, `get_review_summary`, `review_change_adjudicate` (v1.12 pure-rule verdict PASS/FAIL/BLOCKED), `review_change_finalize` (v1.12 formal semantic finalize), `start_change_verify` (async background job to avoid host timeouts), `poll_job`. Merge `print-mcp-config` output into your client's MCP config; in WorkBuddy, open Connector Management and click **Trust** on `ai-audit`.
 
 ## Full project audit (AUDIT)
 

@@ -207,19 +207,19 @@ def cmd_evalset(args) -> int:
 VERDICTS = {"pass", "partial", "fail", "unknown"}
 
 
-def cmd_evaluate(args) -> int:
-    home = home_dir(args)
-    slug = slug_ok_or_raise(args.slug)
-    adir = audit_dir(home, slug)
-    acc_path = adir / "acceptance.json"
-    if not acc_path.exists():
-        raise AuditError("尚未冻结验收标准，请先运行 auditkit acceptance --slug " + slug)
-    acceptance = load_json(acc_path)
-    evalset = load_json(adir / "evalsets" / (args.evalset + ".json"))
+def _results_canonical_hash(doc) -> str:
+    """evaluation.json / scoring.output.evalset 中 results_hash 的唯一口径。"""
+    return sha256_text(json.dumps(doc, ensure_ascii=False, sort_keys=True))
+
+
+def _aggregate_evaluation(acceptance: dict, evalset: dict, doc) -> dict:
+    """纯函数：从冻结验收 + 固定样本集 + 原始评测结果算出准则汇总。
+
+    evaluate 写盘与 score/validate 的防篡改复算必须共用这一实现，避免两套公式漂移。
+    """
     samples = evalset.get("samples") or []
     if not samples:
         raise AuditError("评测样本集为空")
-    doc = load_json(Path(args.results).resolve())
     entries = doc.get("results") if isinstance(doc, dict) else doc
     if not isinstance(entries, list):
         raise AuditError("评测结果文件应为数组，或形如 {\"results\": [...]} 的对象")
@@ -303,16 +303,40 @@ def cmd_evaluate(args) -> int:
         if r["fresh"] and r["verdict"] in {"pass", "partial", "fail"}:
             evaluated_samples.add(r["sample"])
     overall_cov = round(len(evaluated_samples) / len(samples), 4)
+    return {"samples": len(samples), "stale_samples": stale_samples,
+            "sample_coverage": overall_cov, "criteria": agg}
+
+
+def cmd_evaluate(args) -> int:
+    home = home_dir(args)
+    slug = slug_ok_or_raise(args.slug)
+    adir = audit_dir(home, slug)
+    acc_path = adir / "acceptance.json"
+    if not acc_path.exists():
+        raise AuditError("尚未冻结验收标准，请先运行 auditkit acceptance --slug " + slug)
+    acceptance = load_json(acc_path)
+    evalset = load_json(adir / "evalsets" / (args.evalset + ".json"))
+    doc = load_json(Path(args.results).resolve())
+    agg_doc = _aggregate_evaluation(acceptance, evalset, doc)
+    agg = agg_doc["criteria"]
+    stale_samples = agg_doc["stale_samples"]
+    overall_cov = agg_doc["sample_coverage"]
+    results_hash = _results_canonical_hash(doc)
+    apply_now = bool(args.apply)
+    snapshot_name = "evaluation-results.json" if apply_now else "evaluation-preview-results.json"
+    evaluation_path = adir / ("evaluation.json" if apply_now else "evaluation-preview.json")
+    write_json(adir / snapshot_name, doc)
     evaluation = {
         "slug": slug, "evalset": args.evalset, "evalset_hash": evalset.get("samples_hash"),
         "acceptance_hash": acceptance.get("frozen_hash"), "evaluated_at": now_iso(),
-        "results_hash": sha256_text(json.dumps(doc, ensure_ascii=False, sort_keys=True)),
-        "samples": len(samples), "stale_samples": stale_samples,
+        "results_hash": results_hash, "results_file": snapshot_name,
+        "samples": agg_doc["samples"], "stale_samples": stale_samples,
         "sample_coverage": overall_cov, "criteria": agg,
     }
     applied = []
     missing = []
-    if args.apply:
+    cleared_overrides: list[str] = []
+    if apply_now:
         scoring_path = adir / "scoring.json"
         scoring = load_json(scoring_path)
         out = scoring.setdefault("output", {})
@@ -325,25 +349,29 @@ def cmd_evaluate(args) -> int:
                 continue
             c["state"] = a["state"]
             c["level"] = a["suggested_level"]
-            merged = list(c.get("evidence") or [])
-            for e in a["evidence"]:
-                if e not in merged:
-                    merged.append(e)
-            c["evidence"] = merged
+            # B 的证据只能来自冻结样本的逐条评测结果；不要保留旧一轮/宿主手工
+            # 追加的证据（否则可在不改 B 等级的前提下补一条 E3 绕过等级门槛）
+            c["evidence"] = list(a["evidence"])
+            if c.pop("level_override", None) is not None:
+                cleared_overrides.append(cid)
             applied.append(cid)
         out["sample_coverage"] = overall_cov
         out["evalset"] = {"name": args.evalset, "samples_hash": evalset.get("samples_hash"),
-                          "evaluated_at": evaluation["evaluated_at"], "results_hash": evaluation["results_hash"]}
+                          "evaluated_at": evaluation["evaluated_at"], "results_hash": results_hash,
+                          "results_file": snapshot_name}
         write_json(scoring_path, scoring)
         evaluation["applied_to_scoring"] = applied
         evaluation["missing_in_scoring"] = missing
-    write_json(adir / "evaluation.json", evaluation)
+        if cleared_overrides:
+            evaluation["cleared_overrides"] = cleared_overrides
+    write_json(evaluation_path, evaluation)
     print(json.dumps({
-        "slug": slug, "evalset": args.evalset, "samples": len(samples), "stale_samples": stale_samples,
+        "slug": slug, "evalset": args.evalset, "samples": agg_doc["samples"], "stale_samples": stale_samples,
         "sample_coverage": overall_cov,
         "criteria": {cid: {"suggested_level": a["suggested_level"], "state": a["state"], "avg": a["avg"],
                            "counts": a["counts"], "sample_coverage": a["sample_coverage"],
                            "full_coverage": a["full_coverage"]} for cid, a in agg.items()},
-        "applied": applied, "missing_in_scoring": missing, "file": str(adir / "evaluation.json"),
+        "applied": applied, "missing_in_scoring": missing, "cleared_overrides": cleared_overrides,
+        "preview_only": not apply_now, "file": str(evaluation_path),
     }, ensure_ascii=False, indent=2))
     return 0

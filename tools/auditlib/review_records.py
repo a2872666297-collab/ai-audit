@@ -11,7 +11,10 @@ from pathlib import Path
 from .core import (
     AuditError, audit_dir, home_dir, load_json, now_iso, read_text, slug_ok_or_raise, write_json,
 )
-from .review_common import _REVIEW_ID_RE, _load_reviews, _next_finding_id, _nonempty_str, _norm_verdict, _validate_common, reviews_path  # noqa: F401
+from .review_common import (
+    _REVIEW_ID_RE, _load_reviews, _next_finding_id, _nonempty_str, _norm_independence,
+    _norm_verdict, _validate_common, reviews_path,
+)
 
 
 
@@ -25,6 +28,7 @@ def cmd_review(args) -> int:
         rows = [{
             "review_id": r.get("review_id"), "reviewed_at": r.get("reviewed_at"),
             "stage": r.get("stage"), "author": r.get("author"), "reviewer": r.get("reviewer"),
+            "independence_level": r.get("independence_level"),
             "verdict": r.get("verdict"), "findings_found_ids": r.get("findings_found_ids") or [],
             "verified_findings": r.get("verified_findings") or [],
         } for r in recs]
@@ -80,7 +84,7 @@ def cmd_review(args) -> int:
     stage = rec_stub.get("stage") or "initial"
     rec_stub["stage"] = stage
 
-    _validate_common(rec_stub, evidence_ids, errors, f"复核记录 {review_id}")
+    _validate_common(rec_stub, evidence_ids, errors, f"复核记录 {review_id}", require_independence=True)
     if not _nonempty_str(reviewed_at):
         errors.append("reviewed_at 必须是非空时间字符串")
     if rec_stub.get("re_review_of"):
@@ -170,6 +174,11 @@ def cmd_review(args) -> int:
         verified = list(dict.fromkeys(x.strip() for x in verified_raw))
     if verdict != "pass" and verified:
         errors.append("打回修改（reject）的复核不能确认 finding 关单（verified_findings 必须为空）")
+    if verified and _norm_independence(rec_stub.get("independence_level")) == "self_same_context":
+        errors.append(
+            "同上下文自审（self_same_context）不是独立复核，不能确认 finding 关单（verified_findings 必须为空）；"
+            "请由非作者的独立复核人（至少同模型独立上下文）完成 review"
+        )
     for fid in verified:
         if fid in set(new_ids) | set(reopened_ids):
             errors.append(f"{fid} 同时出现在复核发现与 verified_findings 中：同一复核不能既重开/新增又确认关闭")
@@ -207,6 +216,7 @@ def cmd_review(args) -> int:
         "author": rec_stub.get("author"),
         "reviewer": rec_stub.get("reviewer"),
         "reviewer_context": rec_stub.get("reviewer_context"),
+        "independence_level": _norm_independence(rec_stub.get("independence_level")),
         "scope": [s.strip() for s in rec_stub.get("scope") or []],
         "verdict": verdict,
         "notes": rec_stub.get("notes"),
@@ -242,6 +252,7 @@ def cmd_review(args) -> int:
 
     print(json.dumps({
         "slug": slug, "review_id": review_id, "verdict": verdict, "reviewer": rec.get("reviewer"),
+        "independence_level": rec.get("independence_level"),
         "new_finding_ids": new_ids, "reopened_finding_ids": reopened_ids,
         "findings_found_ids": rec["findings_found_ids"], "verified_findings": verified,
         "findings_file": str(findings_path), "reviews_file": str(reviews_path(adir)),

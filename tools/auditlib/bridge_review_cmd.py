@@ -10,6 +10,7 @@ from pathlib import Path
 from .core import AuditError, home_dir, load_json
 from .change_review_core import collect_change_review, compact_review_summary, cr_dir, resolve_cr_location
 from .change_finalize import finalize_change_review, render_markdown
+from .change_adjudicate import adjudicate_change_review
 from .change_verify import run_review_verify
 
 
@@ -44,6 +45,7 @@ def cmd_review_change(args) -> int:
             out["next"] = {
                 "verify_print": f"review-change verify --cr-id {rec['cr_id']} --command \"<测试命令>\" --print-commands",
                 "verify_run": f"review-change verify --cr-id {rec['cr_id']} --command \"<测试命令>\" --approve <用户确认人>",
+                "rule_adjudicate": f"review-change adjudicate --cr-id {rec['cr_id']}（纯规则裁决，不调用方 verdict；退出码 0=PASS / 1=FAIL / 2=BLOCKED）",
                 "finalize": f"review-change finalize --cr-id {rec['cr_id']} --verdict <approve|revise|reject|insufficient_evidence> --assessment <judge.json> --reviewer <裁判者>",
             }
         print(json.dumps(out, ensure_ascii=False, indent=2))
@@ -65,6 +67,12 @@ def cmd_review_change(args) -> int:
         summary = finalize_change_review(home, slug, args.cr_id, args.verdict, assessment, reviewer_arg=args.reviewer)
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return 0
+
+    if act == "adjudicate":
+        slug, _ = resolve_cr_location(home, args.cr_id, args.slug)
+        summary = adjudicate_change_review(home, slug, args.cr_id)
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return int(summary.get("exit_code") or 0)
 
     if act == "show":
         slug, rec = resolve_cr_location(home, args.cr_id, args.slug)

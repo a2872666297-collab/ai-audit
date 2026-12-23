@@ -51,6 +51,10 @@ def add_bridge_parsers(sub) -> None:
     f.add_argument("--assessment", required=True, help="裁判意见 JSON：{reviewer?, notes, findings:[...], recommendation?, simpler_alternative?}")
     f.add_argument("--reviewer", help="裁判者标识（默认取 assessment.reviewer）")
 
+    a = rcs.add_parser("adjudicate", help="纯规则裁决：不接收调用方 verdict，只按硬门禁 + 沙盒回归给出 PASS/FAIL/BLOCKED（退出码 0/1/2）")
+    a.add_argument("--cr-id", required=True)
+    a.add_argument("--slug")
+
     s = rcs.add_parser("show", help="查看一次改动评审记录")
     s.add_argument("--cr-id", required=True)
     s.add_argument("--slug")

@@ -1,0 +1,80 @@
+name: Public real-world benchmark
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  schedule:
+    - cron: "17 3 1 * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-real-world-benchmark
+  cancel-in-progress: false
+
+jobs:
+  real-world-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Go (stable, for the Go cases)
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+
+      - name: Run the 12 fixed cases on a GitHub-hosted runner
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          set +e
+          python bench/real-world/run_real_world_bench.py --strict --out "$RUNNER_TEMP/real-world-report"
+          echo "BENCH_RC=$?" >> "$GITHUB_ENV"
+
+      - name: Publish the result to the workflow summary and artifact
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Public real-world benchmark on GitHub-hosted runner"
+            echo
+            echo "- Trigger: \`${{ github.event_name }}\` · commit \`${{ github.sha }}\`"
+            echo "- Scope: deterministic change-gate layer only (sandbox tests + deterministic hard gates); it does not measure LLM semantic review accuracy."
+            echo "- Raw JSON is attached as the workflow artifact \`real-world-benchmark-${{ github.run_id }}\`."
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/real-world-report.md" ]; then
+            cat "$RUNNER_TEMP/real-world-report.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Benchmark report markdown was not produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload raw benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-world-benchmark-${{ github.run_id }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/real-world-report.json
+            ${{ runner.temp }}/real-world-report.md
+
+      - name: Enforce strict benchmark result
+        if: always()
+        shell: bash
+        run: |
+          rc="${BENCH_RC:-1}"
+          echo "strict benchmark exit code: $rc"
+          exit "$rc"

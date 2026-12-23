@@ -28,6 +28,8 @@ from .review import cmd_review
 from .opensource import cmd_opensource
 from .intake_parser import add_intake_parser
 from .bridge_parser import add_bridge_parsers
+from .sarif import cmd_sarif
+from .injection import cmd_injection_scan
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="auditkit.py", description="AI 工程审计确定性工具（V1）")
@@ -78,6 +80,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--slug", required=True)
     p.add_argument("--target")
     p.set_defaults(func=cmd_agentchecks)
+
+    p = sub.add_parser("injection-scan", help="确定性提示注入线索扫描：只告警不阻断、不改写原文")
+    p.add_argument("--slug", required=True)
+    p.add_argument("--target")
+    p.set_defaults(func=cmd_injection_scan)
 
     p = sub.add_parser("calc", help="安全算术复算")
     p.add_argument("--expr", required=True)
@@ -166,6 +173,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--compare", nargs=2, type=int, metavar=("N1", "N2"))
     p.add_argument("--trend", action="store_true")
     p.set_defaults(func=cmd_round)
+
+    p = sub.add_parser("sarif", help="把改动评审的确定性硬门禁/规则裁决导出为 SARIF 2.1.0")
+    p.add_argument("--slug", required=True)
+    p.add_argument("--cr-id", help="改动评审 cr_id（缺省取最新一条）")
+    p.add_argument("--out", help="输出 SARIF 文件（缺省 audits/<slug>/ai-audit.sarif）")
+    p.add_argument("--fail-on", choices=["error", "warning", "none"], default="error",
+                   help="出现何种 level 时退出码 1（默认 error；warning=none 仅导出不阻断）")
+    p.set_defaults(func=cmd_sarif)
 
     p = sub.add_parser("consistency", help="多份评分结果的一致性检查")
     p.add_argument("--files", nargs="+", required=True)

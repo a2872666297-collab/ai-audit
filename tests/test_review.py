@@ -120,6 +120,8 @@ class ReviewTests(unittest.TestCase):
                         "collector": "unit", "created_at": "2026-12-18T10:00:00+08:00"})
         (adir / "evidence.jsonl").write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in evs) + "\n", encoding="utf-8")
         run_json(self.home, "deepchecks", "--slug", slug, "--target", str(p))
+        from _eval_fixture import bind_manual_b
+        bind_manual_b(adir)
         scores = run_json(self.home, "score", "--slug", slug)
         write_report(adir, scores)
         return adir, p, scores
@@ -138,6 +140,7 @@ class ReviewTests(unittest.TestCase):
     def _base_review(self, **overrides) -> dict:
         r = {"author": "worker（实现子代理）", "reviewer": "verifier（独立只读复核子代理）",
              "reviewer_context": "独立只读子代理，未继承作者结论", "scope": ["tidy.py"],
+             "independence_level": "same_model_independent_context",
              "verdict": "pass", "notes": "逐段读完 diff 并跑了离线测试", "evidence": ["E-001"]}
         r.update(overrides)
         return r
@@ -288,6 +291,17 @@ class ReviewTests(unittest.TestCase):
         proc = run_cli(self.home, "validate", "--slug", "simple", expect=1)
         res = json.loads(proc.stdout)
         self.assertTrue(any("未回流 findings.json" in e for e in res["errors"]), res["errors"])
+
+    def test_self_same_context_review_cannot_close_finding(self):
+        adir, _, _ = self._prepare_valid()
+        self._save_findings(adir, [self._base_finding()])
+        bad = self._entry("r-self.json", self._base_review(
+            independence_level="self_same_context", verified_findings=["F-001"]))
+        proc = run_cli(self.home, "review", "--slug", "simple", "--entry", str(bad), expect=2)
+        self.assertIn("同上下文自审", proc.stderr)
+        fdoc = json.loads((adir / "findings.json").read_text(encoding="utf-8"))
+        self.assertEqual(fdoc["findings"][0]["status"], "open")
+        self.assertIsNone(fdoc["findings"][0].get("closed_by_review"))
 
     def test_legacy_findings_without_gate_still_valid_with_warning(self):
         adir, _, _ = self._prepare_valid()

@@ -216,6 +216,14 @@ def cmd_score(args) -> int:
     slug = slug_ok_or_raise(args.slug)
     adir = audit_dir(home, slug)
     scoring = load_json(adir / "scoring.json")
+    from .evaluation_binding import validate_evaluation_binding
+    acceptance_path = adir / "acceptance.json"
+    acceptance = load_json(acceptance_path) if acceptance_path.exists() else {}
+    eval_path = adir / "evaluation.json"
+    evaluation = load_json(eval_path) if eval_path.exists() else None
+    b_errors, _b_warnings = validate_evaluation_binding(home, adir, scoring, acceptance, evaluation)
+    if b_errors:
+        raise AuditError("B 类产出符合度绑定校验失败（score 拒绝按手改等级算分）: " + "; ".join(b_errors[:8]))
     from .core_util import _archive_rubric
     prior_path = adir / "scores.json"
     prior_scores = load_json(prior_path) if prior_path.exists() else None

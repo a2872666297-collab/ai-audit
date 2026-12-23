@@ -22,6 +22,7 @@ from .core import (
     redact_text, resolve_target, sha256_file, slug_ok_or_raise, walk_and_hash, write_json,
 )
 from .agentguard import summarize_coding_agent_surface
+from .injection import scan_injection_target
 
 
 def cmd_scan(args) -> int:
@@ -115,6 +116,9 @@ def cmd_scan(args) -> int:
     if not getattr(args, "slug", None):
         raise AuditError("scan 需要 --slug（或使用 --digest-only）")
     slug_ok_or_raise(args.slug)
+    inj = scan_injection_target(target, files_info)
+    summary["injection_scan"] = {k: inj[k] for k in ("scan_version", "generated_at", "scanned_files",
+                                                     "count", "by_rule", "cues", "truncated", "note")}
     out_dir = audit_dir(home_dir(args), args.slug)
     out_dir.mkdir(parents=True, exist_ok=True)
     write_json(out_dir / "scan.json", summary)

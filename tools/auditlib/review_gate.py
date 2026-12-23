@@ -11,7 +11,10 @@ from pathlib import Path
 from .core import (
     AuditError, audit_dir, home_dir, load_json, now_iso, read_text, slug_ok_or_raise, write_json,
 )
-from .review_common import _load_reviews, _nonempty_str, _norm_identity, _norm_verdict, _validate_persisted_record  # noqa: F401
+from .review_common import (
+    _load_reviews, _nonempty_str, _norm_identity, _norm_independence, _norm_verdict,
+    _validate_persisted_record,
+)
 
 
 
@@ -29,6 +32,10 @@ def validate_review_gate(adir: Path, findings_doc, evidence_ids: set | None, err
         else:
             seen.add(rid)
         _validate_persisted_record(rec, evidence_ids, errors, label)
+        if not rec.get("independence_level"):
+            warnings.append(f"{label} 为历史记录：缺少 independence_level 独立性档位披露（新复核记录必填）")
+        elif _norm_independence(rec.get("independence_level")) == "self_same_context" and rec.get("verified_findings"):
+            errors.append(f"{label} 为同上下文自审（self_same_context），不得作为独立复核确认 finding 关单")
 
     for rec in reviews:
         ref = rec.get("re_review_of")

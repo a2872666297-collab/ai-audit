@@ -298,6 +298,8 @@ def compact_review_summary(rec: dict) -> dict:
         }
     if rec.get("final"):
         out["final"] = rec["final"]
+    if rec.get("rule_verdict"):
+        out["rule_verdict"] = rec["rule_verdict"]
     return out
 
 
@@ -327,5 +329,4 @@ def hard_blockers_for_approve(rec: dict, allow_test_tampering: bool = False) -> 
             blockers.append("沙盒测试命令超时或执行错误，回归基线未建立")
     blockers.extend(v.get("arch_hard_issues") or [])
     return blockers
-
 

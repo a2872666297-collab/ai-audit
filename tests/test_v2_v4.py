@@ -79,7 +79,8 @@ def fill_scoring(adir: Path, level: int = 3, evidence: str = "E-1"):
         for it in dim["items"]:
             it.update({"state": "scored", "level": level, "evidence": [evidence]})
     for c in scoring["output"]["criteria"]:
-        c.update({"state": "scored", "level": level, "evidence": [evidence]})
+        # evaluate 可产生的 B 等级上限是 3（全样本 pass）；A/C 仍可手填 4 级
+        c.update({"state": "scored", "level": min(level, 3), "evidence": [evidence]})
     scoring["output"]["sample_coverage"] = 1.0
     scoring["proportionality"] = {
         "review": {"overengineering_checked": True, "underengineering_checked": True,
@@ -87,7 +88,8 @@ def fill_scoring(adir: Path, level: int = 3, evidence: str = "E-1"):
         "oe": [], "ug": [],
     }
     (adir / "scoring.json").write_text(json.dumps(scoring, ensure_ascii=False, indent=2), encoding="utf-8")
-    return scoring
+    from _eval_fixture import bind_manual_b
+    return bind_manual_b(adir, scoring)
 
 
 class V2Tests(unittest.TestCase):
@@ -194,6 +196,13 @@ class V2Tests(unittest.TestCase):
         self.assertEqual(crit_map["performance"]["level"], 2)
         self.assertIn("E-301", crit_map["functional_correctness"]["evidence"])
         self.assertEqual(s2["output"]["sample_coverage"], 1.0)
+        # 结果引用的证据必须真实存在（v1.12 起 B 等级门槛只认 evaluate 原始证据）
+        ev301 = {"id": "E-301", "claim": "逐样本对照冻结验收准则的实际交付物检查记录", "kind": "delivery_check",
+                 "locator": "outputs/report1.txt:1", "excerpt": "核对通过", "tier": 2,
+                 "status": "confirmed_present", "confidence": "high", "collector": "unit-test",
+                 "created_at": "2026-12-23T10:00:00+08:00"}
+        with (adir / "evidence.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(ev301, ensure_ascii=False) + "\n")
         scores = run_json(self.home, "score", "--slug", "simple")
         self.assertEqual(scores["scores"]["B"]["value"], 72.5)  # 90% 权重 L3 + 10% 权重 L2
         self.assertIsNone(scores["scores"]["A"]["value"])
@@ -238,19 +247,22 @@ class V2Tests(unittest.TestCase):
         run_json(self.home, "score", "--slug", "simple")
         r2 = run_json(self.home, "round", "--slug", "simple", "--save", "--note", "补齐证据后")
         self.assertEqual(r2["saved"]["round"], 2)
-        self.assertEqual(r2["saved"]["scores"]["S"], 100.0)
+        # B 类等级只能由样本验收产生，上限 L3；A/C 到 L4 后 S=87.5
+        self.assertEqual(r2["saved"]["scores"]["S"], 87.5)
         lst = run_json(self.home, "round", "--slug", "simple", "--list")
         self.assertEqual(lst["count"], 2)
         cmp12 = run_json(self.home, "round", "--slug", "simple", "--compare", "1", "2")
         self.assertTrue(cmp12["comparable"])
         self.assertEqual(cmp12["score_delta"]["A"], 25.0)
-        self.assertEqual(cmp12["score_delta"]["S"], 21.2)
+        self.assertEqual(cmp12["score_delta"]["S"], 8.7)
         self.assertEqual(cmp12["dimension_deltas"]["requirements"]["delta"], 25.0)
 
         # 验收口径变化 → 不可直接比较
         custom = self.tmp / "custom.json"
         custom.write_text(json.dumps([{"name": "新增转化率准则", "weight": 10}], ensure_ascii=False), encoding="utf-8")
         run_json(self.home, "acceptance", "--slug", "simple", "--criteria", str(custom), "--force", "--note", "口径调整")
+        from _eval_fixture import bind_manual_b
+        bind_manual_b(adir)
         run_json(self.home, "score", "--slug", "simple")
         r3 = run_json(self.home, "round", "--slug", "simple", "--save", "--note", "口径调整后")
         self.assertEqual(r3["saved"]["round"], 3)
@@ -644,6 +656,7 @@ class V4Tests(unittest.TestCase):
         write(p / "outputs" / "report.txt", "done\n")
         run_json(self.home, "scan", "--target", str(p), "--slug", "inc")
         run_json(self.home, "flags", "--slug", "inc")
+        run_json(self.home, "acceptance", "--slug", "inc")
         run_json(self.home, "baseline", "--slug", "inc", "--target", str(p))
         run_json(self.home, "graph", "--slug", "inc")
         run_json(self.home, "checklist", "--slug", "inc")
@@ -663,6 +676,8 @@ class V4Tests(unittest.TestCase):
             {"id": "E-UNREL", "claim": "unrelated.py 有静态证据", "kind": "code", "locator": "unrelated.py:1", "excerpt": "ok", "tier": 2, "status": "confirmed_present", "confidence": "high", "collector": "fixture", "created_at": "2026-12-18T10:00:00+08:00"},
         ]
         (adir / "evidence.jsonl").write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in evs) + "\n", encoding="utf-8")
+        from _eval_fixture import bind_manual_b
+        bind_manual_b(adir, scoring)
         s_first = run_json(self.home, "score", "--slug", "inc")
         self.assertEqual(s_first["scores"]["A"]["value"], 75.0)
         cov_before = s_first["scores"]["A"]["coverage"]

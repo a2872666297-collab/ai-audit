@@ -71,6 +71,8 @@ def _build_synthetic_self_audit(home: Path, tmp: Path):
             "collector": "unit", "created_at": "2026-12-18T10:00:00+08:00"} for i in range(1, 13)]
     write(adir / "evidence.jsonl", "\n".join(json.dumps(e, ensure_ascii=False) for e in evs) + "\n")
     run_json(home, "deepchecks", "--slug", "ai-audit", "--target", str(p))
+    from _eval_fixture import bind_manual_b
+    bind_manual_b(adir)
     sc = run_json(home, "score", "--slug", "ai-audit")
     template = (HOME / "templates" / "report.md").read_text(encoding="utf-8")
     s = sc["scores"]

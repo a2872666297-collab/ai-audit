@@ -192,9 +192,10 @@ def _bench_pipe_upstream(state_home: Path, adir: Path, fx: Path, slug: str) -> d
         for it in dim["items"]:
             it.update({"state": "scored", "level": 3,
                        "evidence": ["E-RULE"] if it["id"] == "arch-boundaries" else ["E-OTHER"]})
+    # 这是演示增量失效的合成夹具，不伪造 evaluate 验收结果：B 准则保持 not_checked
     for c in scoring["output"]["criteria"]:
-        c.update({"state": "scored", "level": 3, "evidence": ["E-OTHER"]})
-    scoring["output"]["sample_coverage"] = 1.0
+        c.update({"state": "not_checked", "level": None, "evidence": []})
+    scoring["output"]["sample_coverage"] = None
     scoring["proportionality"] = {"review": {"overengineering_checked": True, "underengineering_checked": True,
                                               "five_questions_completed": True, "evidence": ["E-OTHER"]}, "oe": [], "ug": []}
     write_json(adir / "scoring.json", scoring)
@@ -229,8 +230,8 @@ def _bench_pipe_repeated(state_home: Path, adir: Path, fx: Path, slug: str) -> d
         for it in dim["items"]:
             it.update({"state": "scored", "level": 3, "evidence": ["E-OTHER"]})
     for c in scoring["output"]["criteria"]:
-        c.update({"state": "scored", "level": 3, "evidence": ["E-OTHER"]})
-    scoring["output"]["sample_coverage"] = 1.0
+        c.update({"state": "not_checked", "level": None, "evidence": []})
+    scoring["output"]["sample_coverage"] = None
     scoring["proportionality"] = {"review": {"overengineering_checked": True, "underengineering_checked": True,
                                               "five_questions_completed": True, "evidence": ["E-OTHER"]}, "oe": [], "ug": []}
     write_json(adir / "scoring.json", scoring)

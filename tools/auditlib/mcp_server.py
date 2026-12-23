@@ -19,6 +19,8 @@ from .bridge_precheck import run_precheck
 from .change_review_core import (
     collect_change_review, compact_review_summary, resolve_cr_location,
 )
+from .change_finalize import finalize_change_review
+from .change_adjudicate import adjudicate_change_review
 from .mcp_jobs import read_job, start_verify_job
 
 SUPPORTED_PROTOCOLS = {"2024-11-05", "2025-03-26", "2025-06-18"}
@@ -71,6 +73,45 @@ TOOLS = [
             "additionalProperties": False,
         },
         "annotations": {"title": "查询审计与改动评审摘要", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "review_change_adjudicate",
+        "description": "纯规则裁决一个已 collect（diff 模式还应先完成 start_change_verify）的改动评审：不接受调用方 verdict，由脚本按硬门禁 + 沙盒回归给出 PASS/FAIL/BLOCKED（写盘 rec.rule_verdict 并返回）。未跑沙盒测试或套件本身未全绿一律 BLOCKED，不默认放行。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"cr_id": {"type": "string"}, "slug": {"type": "string"}},
+            "required": ["cr_id"],
+            "additionalProperties": False,
+        },
+        "annotations": {"title": "改动评审纯规则裁决", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+    },
+    {
+        "name": "review_change_finalize",
+        "description": "落盘语义裁判结论（finalize）：调用方阅读代码后提交 verdict 与 assessment；工具仍强制拦截硬门禁未决、P0/P1 发现与 approve 冲突等。用户拒绝硬门禁时不得用本工具绕过；MCP 终于有正式交裁判结果的接口，不再只靠口头转述。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "cr_id": {"type": "string"},
+                "slug": {"type": "string"},
+                "verdict": {"type": "string", "enum": ["approve", "revise", "reject", "insufficient_evidence"]},
+                "assessment": {
+                    "type": "object",
+                    "description": "裁判意见：{reviewer?, notes(必填), findings:[{title,priority,detail,file,evidence,...}], recommendation?, simpler_alternative?, test_changes_justification?}",
+                    "required": ["notes"],
+                    "properties": {
+                        "reviewer": {"type": "string"}, "notes": {"type": "string"},
+                        "findings": {"type": "array", "items": {"type": "object"}},
+                        "recommendation": {"type": "string"}, "simpler_alternative": {"type": "string"},
+                        "minimal_change_opinion": {"type": "string"},
+                        "test_changes_justification": {"type": "string"},
+                    },
+                },
+                "reviewer": {"type": "string", "description": "裁判者标识（缺省取 assessment.reviewer）"},
+            },
+            "required": ["cr_id", "verdict", "assessment"],
+            "additionalProperties": False,
+        },
+        "annotations": {"title": "改动评审语义定稿", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
     },
     {
         "name": "start_change_verify",
@@ -131,8 +172,8 @@ def call_tool(name: str, arguments: dict, home: Path) -> dict:
             allowed_paths=args.get("allowed_paths") or None, author="mcp-caller",
         )
         out = compact_review_summary(rec)
-        out["next_hint"] = ("proposal 模式：阅读 proposal_file 后自行形成 judge 意见并用 auditkit review-change finalize 落盘" if rec["mode"] == "proposal"
-                            else "如需沙盒测试验证：先向用户展示确切测试命令并获同意，再调 start_change_verify（传 approved_by）并轮询 poll_job")
+        out["next_hint"] = ("proposal 模式：规则层无法验证；阅读 proposal_file 后调 review_change_finalize 落盘语义结论" if rec["mode"] == "proposal"
+                            else "如需沙盒测试验证：先向用户展示确切测试命令并获同意，再调 start_change_verify（传 approved_by）并轮询 poll_job；之后可调 review_change_adjudicate 取纯规则结论，或 review_change_finalize 落盘语义结论")
         return out
 
     if name == "get_review_summary":
@@ -150,7 +191,9 @@ def call_tool(name: str, arguments: dict, home: Path) -> dict:
                     try:
                         r = json.loads(p.read_text(encoding="utf-8"))
                         crs.append({"cr_id": r.get("cr_id"), "status": r.get("status"), "mode": r.get("mode"),
-                                    "verdict": (r.get("final") or {}).get("verdict"), "created_at": r.get("created_at")})
+                                    "verdict": (r.get("final") or {}).get("verdict"),
+                                    "rule_status": (r.get("rule_verdict") or {}).get("status"),
+                                    "created_at": r.get("created_at")})
                     except (json.JSONDecodeError, OSError):
                         continue
             return {"slug": slug, "precheck": pre, "recent_change_reviews": crs}
@@ -162,6 +205,13 @@ def call_tool(name: str, arguments: dict, home: Path) -> dict:
         return start_verify_job(home, args.get("cr_id"), args.get("command"), args.get("approved_by"),
                                 slug=args.get("slug"), timeout=int(args.get("timeout") or 180),
                                 baseline_dir=args.get("baseline_dir"), baseline_ref=args.get("baseline_ref"))
+    if name == "review_change_adjudicate":
+        slug, _ = resolve_cr_location(home, args.get("cr_id"), args.get("slug"))
+        return adjudicate_change_review(home, slug, args.get("cr_id"))
+    if name == "review_change_finalize":
+        slug, _ = resolve_cr_location(home, args.get("cr_id"), args.get("slug"))
+        return finalize_change_review(home, slug, args.get("cr_id"), args.get("verdict"),
+                                      args.get("assessment"), reviewer_arg=args.get("reviewer"))
     if name == "poll_job":
         return read_job(home, args.get("job_id"))
     raise AuditError(f"未知 MCP 工具: {name}")
@@ -184,7 +234,7 @@ def handle_message(msg, home: Path) -> dict | None:
                 "protocolVersion": proto,
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": "ai-audit", "version": VERSION},
-                "instructions": "跨工作区审计工具：precheck 秒级预检；review_change_collect 改动确定性检查；长耗时测试用 start_change_verify（须先有用户 approved_by）+ poll_job；所有评审结论均非修改代码的自动授权。",
+                "instructions": "跨工作区审计工具：precheck 秒级预检；review_change_collect 改动确定性检查；长耗时测试用 start_change_verify（须先有用户 approved_by）+ poll_job；review_change_adjudicate 纯规则裁决（未验证=BLOCKED）；review_change_finalize 落盘语义结论；所有评审结论均非修改代码的自动授权。",
             }
         elif method == "ping":
             result = {}

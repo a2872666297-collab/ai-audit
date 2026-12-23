@@ -53,6 +53,14 @@ def cmd_validate(args) -> int:
     # 0) 结构与冻结口径一致性：rubric 检查项/权重/版本、冻结验收准则/权重/哈希
     _validate_structure(scoring, rubric, acceptance, profile, errors)
 
+    # 0.1) B 类产出符合度防手改：等级/状态/覆盖/证据必须等于 evaluate 原始结果的复算值
+    from .evaluation_binding import validate_evaluation_binding
+    _eval_path = adir / "evaluation.json"
+    _eval_doc = load_json(_eval_path) if _eval_path.exists() else None
+    b_errors, b_warnings = validate_evaluation_binding(home, adir, scoring, acceptance, _eval_doc)
+    errors.extend(b_errors)
+    warnings.extend(b_warnings)
+
     # 0.5) findings 结构、严重缺陷、反驳与规则来源
     findings_path = adir / "findings.json"
     findings_doc_raw = load_json(findings_path) if findings_path.exists() else None
@@ -73,6 +81,11 @@ def cmd_validate(args) -> int:
             errors.append("self-review.json 已过期（scoring.json 已变化），请重新运行 auditkit score")
         if (sr.get("verdict") or {}).get("code") != (scores_file.get("verdict") or {}).get("code"):
             errors.append("self-review.json 的 verdict 与 scores.json 不一致，请重新运行 auditkit score")
+        ind = sr.get("independence")
+        if ind is None:
+            warnings.append("self-review.json 为历史记录：缺少 independence 独立性档位披露（新 score 自动写入「同上下文自审」）")
+        elif not isinstance(ind, dict) or ind.get("level") != "self_same_context" or ind.get("independent") is not False:
+            errors.append("self-review.json 的 independence 必须如实披露为同上下文自审（level=self_same_context, independent=false），不得冒充独立复核")
 
     # 1) 复算（带 findings 以校验严重缺陷封顶）
     try:

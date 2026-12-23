@@ -152,6 +152,8 @@ class ImprovementsTests(unittest.TestCase):
                         "collector": "unit", "created_at": "2026-12-18T10:00:00+08:00"})
         (adir / "evidence.jsonl").write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in evs) + "\n", encoding="utf-8")
         run_json(self.home, "deepchecks", "--slug", slug, "--target", str(p))
+        from _eval_fixture import bind_manual_b
+        bind_manual_b(adir)
         scores = run_json(self.home, "score", "--slug", slug)
         write_report(adir, scores)
         return adir, p, scores
@@ -569,9 +571,12 @@ class ImprovementsTests(unittest.TestCase):
     def test_validate_c_evidence_binding(self):
         adir, _, _ = self._prepare_valid()
         ev_path = adir / "evidence.jsonl"
-        ev = json.loads(ev_path.read_text(encoding="utf-8").splitlines()[0])
+        lines = [ln for ln in ev_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        ev = json.loads(lines[0])
         ev["supports"] = ["underengineering"]
-        ev_path.write_text(json.dumps(ev, ensure_ascii=False) + "\n", encoding="utf-8")
+        # 只改第一条的 supports，保留其余证据（v1.12 B 绑定需要 evaluate 引用的证据仍存在）
+        lines[0] = json.dumps(ev, ensure_ascii=False)
+        ev_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         run_json(self.home, "score", "--slug", "simple")
         res = json.loads(run_cli(self.home, "validate", "--slug", "simple", expect=1).stdout)
         joined = " | ".join(res["errors"])

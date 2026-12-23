@@ -7,7 +7,7 @@ description: >
   不做：不自动修改被审项目文件、不自动 git commit/push、不把审计结论当成修改代码的授权；
   运行被审项目的测试命令前须已获用户明确同意（用户主动要求跑测试/验证即视为同意），未同意时先展示确切命令。
 metadata:
-  version: "1.11.0"
+  version: "1.12.0"
 ---
 
 # ai-audit（跨环境独立审计与改动评审）
@@ -22,7 +22,7 @@ metadata:
 
 ## 选路（先看有没有 MCP 工具，没有就走 CLI）
 
-1. 先看当前会话工具列表里是否已有 `ai-audit` 的 MCP 工具（`precheck`、`review_change_collect`、`start_change_verify`、`poll_job`、`get_review_summary`）。
+1. 先看当前会话工具列表里是否已有 `ai-audit` 的 MCP 工具（`precheck`、`review_change_collect`、`start_change_verify`、`poll_job`、`get_review_summary`、`review_change_adjudicate`、`review_change_finalize`）。
    - **已挂载 MCP → 优先用 MCP**：直接调对应工具，不必跑终端命令。MCP 工具的 `text` 内容是 JSON 字符串，解析后阅读。
    - **长耗时测试走异步**：MCP 同步调用不适合跑几分钟的测试；沙盒回归一律用 `start_change_verify` 拿 `job_id`，再用 `poll_job` 查询，不要阻塞等待。
 2. **没有 MCP 或工具不全 → 走本地 CLI**（任何终端都可用）：
@@ -124,6 +124,15 @@ metadata:
 ```bash
 "{{PYTHON_BIN}}" "{{BRIDGE_PY}}" review-change finalize --cr-id "<cr_id>" --verdict "<approve|revise|reject|insufficient_evidence>" --assessment "<judge.json 路径>" --reviewer "<你的标识>"
 ```
+
+CI 或只想看确定性结论时，可改用**纯规则裁决**（不接收调用方 verdict，0 模型 Token，未跑沙盒一律 BLOCKED，退出码 0=PASS / 1=FAIL / 2=BLOCKED）：
+
+```bash
+"{{PYTHON_BIN}}" "{{BRIDGE_PY}}" review-change adjudicate --cr-id "<cr_id>"
+"{{PYTHON_BIN}}" "{{BRIDGE_PY}}" sarif --slug "<slug>" --cr-id "<cr_id>" --out "<临时目录>/ai-audit.sarif"
+```
+
+语义意见永远不进入 SARIF 的阻断退出码；详见 `docs/SARIF与GitHubAction.md`。
 
 - 四种 verdict：`approve`（合理可合）、`revise`（方向合理但必须改指定问题）、`reject`（不合理，建议退回/换方案）、`insufficient_evidence`（信息不足，说明缺什么）。
 - **工具会强制拦截（报错退出码 2）**：存在硬阻断、沙盒回归、或你列了 P0/P1 findings 时不能给 `approve`；给 `revise`/`reject` 必须至少写一条具体 finding。遇到拦截请如实改判 verdict 或解决问题后重审，不要改文件绕过。

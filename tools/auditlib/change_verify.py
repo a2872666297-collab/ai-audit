@@ -366,6 +366,11 @@ def run_review_verify(home: Path, slug: str, cr_id: str, command: str, timeout: 
                   else "存在回归/补丁无法应用/测试异常，不能判合理可合")),
     }
     rec["verify"] = vdoc
+    if rec.get("rule_verdict") is not None:
+        # 新验证结果可能从 PASS 变成 FAIL/BLOCKED：旧规则裁决立即失效，
+        # 下次 sarif/adjudicate 必须按最新 verify 重算，绝不能沿用过期 PASS。
+        rec.pop("rule_verdict", None)
+        rec.setdefault("history", []).append({"at": now_iso(), "event": "rule_verdict_invalidated_by_reverify"})
     rec.setdefault("history", []).append({"at": now_iso(), "event": "verify", "verify_passed": verify_passed})
     save_review(home, slug, rec)
     print(json.dumps({
