@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v1.13.0 — 2026-12-24
+
+本轮开始吸收竞品强项，但只把经核实的部分接到**可选线索**层，不把它们变成主裁决、不增加评分项。
+
+- **Open Code Review（阿里开源）只读导入适配**：新增 `auditkit review-change external-review --cr-id ... --input FILE`；调用方自己运行 `ocr review --format json --output FILE`，工具只读 JSON，不安装/调用 `ocr`、不配置供应商、不调用外部模型。只接收顶层对象含 `comments` 数组的输出（按上游 main 提交 `a5f10efa` 的 `output.go`/`review.go` 字段核对；Apache-2.0，本仓库未复制其代码）。注释最多 5000 条输入、保留 200 条候选；正文/建议代码脱敏与限长，非法路径/不在本次改动中的文件标为线索；核对当前 diff 仍等于 collect 时，变了即拒绝。写 `<cr_id>.external-<id>.json`，并在原评审记录 `external_reviews` 与 `history` 留索引。**不覆盖 `rule_verdict` / `final` / `verify`，不影响 SARIF/评分**；候选带 `advisory_only=true`、`gate_effect=none`、`verified=false`、`ocr_diff_alignment_verified=false`（工具无法证明 OCR 当时看的是同一 diff，需要调用方保证）。`status!=success` 且零 comments 不会被当成“没发现问题”；同文件重复导入幂等。规则/测试：`tests/test_competitor_adoption.py`。
+- **CodeScene 公开热点方法的最小实现**：新增 `auditkit hotspots --slug ... [--target ...] --days 180 --limit 15`，只读窗口内 git 历史，以当前文本行数作复杂度代理、提交触达次数作投入代理，输出 `audits/<slug>/hotspots.json` 的 `hotspot_rank_index = commit_count × log2(1+current_loc)`。明确标成 CodeScene 公开指南启发的**本地透镜**，不是 CodeScene 产品/算法，不是 Code Health，不进入 A/B/C、`validate`、`adjudicate` 或 SARIF。测试/忽略目录/删除文件跳过；非 git/无提交写 `available=false`、不当作零风险；窗口/计数透明的字段均落在 JSON。
+- **文档与定位**：新增 [`docs/竞品吸收-首版.md`](docs/竞品吸收-首版.md)，写清接了哪两种能力、没接什么、为什么不照搬 AGPL/商业实现和“代码健康分”、上游 schema 依据、限制与下一阶段对照标准；[`docs/命令参考.md`](docs/命令参考.md)、README、README.en、AGENTS、SKILL 同步可选边界。`hotspots`/OCR 导入不会自称准确率或 Token 收益——本轮没有真实 LLM 对比，不能把“接入成功”写成“实测更强”。
+
 ## v1.12.1 — 2026-12-24
 
 - **修复 v1.12.0 语义 finalize 门禁误伤 dirty-baseline 合法放行**：v1.12.0 为了堵住“静态审阅直接 approve”而要求 diff 模式 `verify_passed=true`，但 release 触发的公开真实基准立刻在 `node-dirty-unchanged-good` 报错：基线本来就有 4 个真实失败、改动没有新增任何回归时应允许语义 `approve`，而 `verify_passed` 因基线非零退出必为 false。v1.12.1 把条件改为：必须有已执行的沙盒回归，且 `regression_free/target_unchanged/sandbox_deleted` 全为真，并且满足 `verify_passed=true`（after 全绿），或基线本来就有已解析失败且无新增回归（dirty baseline：`before_exit_code != 0` 且有 before 失败记录）；`patch_error` 必须为空。纯规则 `adjudicate` 对 dirty baseline 仍 fail-closed 判 `BLOCKED`；未验证、命令没跑出测试（pytest exit 5）仍不能 `approve`。回归测试更新 `tests/test_bridge_change_mcp.py::RuleAdjudicationTests::test_non_regressive_but_not_all_green_is_blocked_not_pass`。

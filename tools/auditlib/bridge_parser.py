@@ -7,6 +7,7 @@ from __future__ import annotations
 from .bridge_precheck import cmd_precheck
 from .bridge_review_cmd import cmd_review_change
 from .bridge_integrate import cmd_integrate
+from .change_external import cmd_external_review
 
 
 def add_bridge_parsers(sub) -> None:
@@ -54,6 +55,12 @@ def add_bridge_parsers(sub) -> None:
     a = rcs.add_parser("adjudicate", help="纯规则裁决：不接收调用方 verdict，只按硬门禁 + 沙盒回归给出 PASS/FAIL/BLOCKED（退出码 0/1/2）")
     a.add_argument("--cr-id", required=True)
     a.add_argument("--slug")
+
+    er = rcs.add_parser("external-review", help="可选：导入 OpenCodeReview 的 JSON 作为只读候选线索（不覆盖 rule_verdict/final，不安装或调用外部工具）")
+    er.add_argument("--cr-id", required=True)
+    er.add_argument("--slug")
+    er.add_argument("--input", required=True, metavar="FILE", help="由 `ocr review --format json --output FILE` 生成的 JSON；由调用方自行运行")
+    er.set_defaults(func=cmd_external_review)
 
     s = rcs.add_parser("show", help="查看一次改动评审记录")
     s.add_argument("--cr-id", required=True)

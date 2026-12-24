@@ -30,6 +30,7 @@ from .intake_parser import add_intake_parser
 from .bridge_parser import add_bridge_parsers
 from .sarif import cmd_sarif
 from .injection import cmd_injection_scan
+from .hotspots import cmd_hotspots
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="auditkit.py", description="AI 工程审计确定性工具（V1）")
@@ -346,6 +347,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-preset", action="store_true",
                    help="忽略目标根目录的 .opensource.json 预设；只用命令行参数")
     p.set_defaults(func=cmd_opensource)
+
+    p = sub.add_parser("hotspots", help="可选透镜：按公开热点方法列出常改的大文件（不计分、不改门禁）")
+    p.add_argument("--slug", required=True)
+    p.add_argument("--target")
+    p.add_argument("--days", type=int, default=180)
+    p.add_argument("--limit", type=int, default=15)
+    p.set_defaults(func=cmd_hotspots)
 
     add_intake_parser(sub)
     add_bridge_parsers(sub)

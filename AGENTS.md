@@ -167,6 +167,7 @@
 - **V4 教学与增量（S3）**：教学按需（§8），只在用户触发时 `teaching --entry` 记录概念与薄弱点；默认只审计不主动开课；`library` 经验复用先脱敏且不带私有信息；增量 `incremental` 过期项回 `not_checked` 并重取证。
 - **intake 知识摄入（S4）**：外部资料不得自动改规则，必须走 `candidate → 沙盒 → 非作者复核 → merge`（任一不过 `rejected`；终态 `merged → rolled_back`）；合并后 `validate` 不过自动恢复备份。`patrol` 只产候选清单，绝不自动合并。沙盒命令未同意用 `--print-commands`，已同意用 `--approve <确认人>` 一步执行。
 - **跨环境与改动评审（S5）**：用 `tools/ai_bridge.py`（或 `ai-audit`）调用，档案只写本仓库 `audits/`，目标只读。`verify` 必须基于真基线且 `after = before + 补丁`，禁止用改后工作区冒充基线。MCP stdout 只写协议 JSON、通知不回包，长任务用 `start_change_verify`+`poll_job`；`print-mcp-config` 不擅自改 harness 配置。
+- **可选外部线索（v1.13）**：`review-change external-review` 只能导入用户自己运行的 OpenCodeReview JSON，作为 `verified=false`、`advisory_only=true`、`gate_effect=none` 的候选；须代码/测试证实后才能写进 `assessment.findings`，不得覆盖 `rule_verdict`/`final`。`hotspots` 只是公开热点方法启发的只读排序线索、不计分；两者都不安装工具、不调用外部模型，详见 `docs/竞品吸收-首版.md`。
 
 ## 14. 历史版本细则（v0.3 / v0.4 / v0.5，已移至 docs）
 

@@ -61,6 +61,7 @@ python tools/auditkit.py round --slug my-project --save --note "首轮审计"
 - **证据不伪造**：E0 文档声明最高只到 L1，E1 代码/配置最高 L2，E2 可重复测试/静态检查与 E3 真实产物最高 L3，E4 持续业务效果才可到 L4；没证据写未验证，覆盖不足不冒充完整审计。
 - **独立复核与反手改**：findings 关单必须非作者复核；B 类产出等级/证据由 evaluate 原始结果复算并绑定，手改 B 等级、篡改结果快照会被拒绝；独立性分档如实披露。
 - **确定性改动门禁**：`review-change` 在临时 before/after 副本里用真基线跑测试，按路径/密钥/测试削弱/回归/架构冲击给出 PASS / FAIL / BLOCKED。`adjudicate` 不接收调用方 verdict；未验证或命令没跑出测试时 fail-closed；重验会清掉旧裁决与过期报告。它是**当有具体改动要评审时的证据工具**，不是整个项目的定义。详见 [`docs/SARIF与GitHubAction.md`](docs/SARIF与GitHubAction.md)。
+- **可选外部补强（v1.13）**：`review-change external-review` 只导入用户自己跑的 OpenCodeReview JSON 当候选线索（不安装/不调用、不覆盖裁决）；`hotspots` 借公开热点方法给只读排查顺序线索（不计分）。边界、用法与未验证项：[`docs/竞品吸收-首版.md`](docs/竞品吸收-首版.md)。
 - **公开可核验**：CI 在 Ubuntu/Windows × Python 3.12/3.14 四矩阵运行全量测试；12 个真实开源改动基准、公开运行记录与未完成事项见 [`CHANGELOG.md`](CHANGELOG.md)、[`bench/real-world/README.md`](bench/real-world/README.md)、[`docs/外部评审与回应.md`](docs/外部评审与回应.md)。这些证据只证明对应的确定性能力，不冒充 LLM 语义准确率或行业标准。
 
 ## 明确不做什么

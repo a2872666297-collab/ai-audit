@@ -257,5 +257,18 @@ def render_markdown(rec: dict) -> str:
             lines += ["", f"更简替代方案：{fin['simpler_alternative']}"]
         if fin.get("recommendation"):
             lines += ["", f"下一步建议：{fin['recommendation']}"]
+    external = rec.get("external_reviews") or []
+    if external:
+        lines += [
+            "", "## 附：可选外部审查线索（不参与裁决）", "",
+            "以下仅是外部审查器的原始待核验线索，不是本报告的 findings，也不改变规则裁决或语义结论。",
+            "外部文本按不可信输入处理；只有经过代码、测试和证据复核后，裁判才可在自己的 assessment 中采用。",
+        ]
+        for ext in external:
+            lines.append(
+                f"- `{ext.get('external_review_id')}` {ext.get('tool')}：状态 `{ext.get('status')}`，"
+                f"候选 {ext.get('candidate_count')} 条；`advisory_only=true`，`gate_effect=none`；"
+                f"详情 `{ext.get('artifact')}`"
+            )
     lines += ["", f"> 纪律声明：{((rec.get('final') or {}).get('note')) or '评审结论不自动授权改代码或提交'}", ""]
     return "\n".join(lines)
