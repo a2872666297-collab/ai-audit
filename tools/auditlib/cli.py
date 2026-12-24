@@ -31,6 +31,7 @@ from .bridge_parser import add_bridge_parsers
 from .sarif import cmd_sarif
 from .injection import cmd_injection_scan
 from .hotspots import cmd_hotspots
+from .sonar import cmd_sonar
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="auditkit.py", description="AI 工程审计确定性工具（V1）")
@@ -354,6 +355,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--days", type=int, default=180)
     p.add_argument("--limit", type=int, default=15)
     p.set_defaults(func=cmd_hotspots)
+
+    p = sub.add_parser("sonar", help="可选体检灯：汇总 SonarQube 扫描结果为红/黄/绿/灰提醒（不计分、不改门禁、不阻断）")
+    p.add_argument("--slug", required=True)
+    p.add_argument("--input", help="本地保存的 SonarQube api/issues/search JSON（与 --url 二选一）")
+    p.add_argument("--url", help="显式给 SonarQube 基础地址，只读查询 api/issues/search（与 --input 二选一）")
+    p.add_argument("--project-key", help="--url 模式必填；--input 模式可选（用于还原 component 相对路径前缀）")
+    p.add_argument("--token-env", default="SONAR_TOKEN", help="--url 模式读取 token 的环境变量名（默认 SONAR_TOKEN）")
+    p.add_argument("--target", help="可选目标目录：标注问题文件当前是否仍存在")
+    p.add_argument("--limit", type=int, default=15)
+    p.add_argument("--max-issues", type=int, default=2000)
+    p.add_argument("--timeout", type=int, default=15)
+    p.set_defaults(func=cmd_sonar)
 
     add_intake_parser(sub)
     add_bridge_parsers(sub)

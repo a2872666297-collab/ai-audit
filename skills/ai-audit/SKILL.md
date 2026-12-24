@@ -8,7 +8,7 @@ description: >
   不做：不自动修改被审项目文件、不自动 git commit/push、不把审计结论当成修改代码的授权；
   运行被审项目的测试命令前须已获用户明确同意（用户主动要求跑测试/验证即视为同意），未同意时先展示确切命令。
 metadata:
-  version: "1.13.0"
+  version: "1.14.0"
 ---
 
 # ai-audit（跨环境独立审计与改动评审）
@@ -58,6 +58,12 @@ metadata:
 ### 可选：git 历史热点透镜
 
 当用户问“先看哪些文件/哪里经常改/优先排查哪里”，且目标是 git 仓库时，可运行 `auditkit hotspots --slug "<slug>" --target "<目标目录>" --days 180 --limit 15`。它只按公开热点方法把“当前行数 × 窗口内改动频率”作为排序线索（`audits/<slug>/hotspots.json`），**不是 Code Health、不是缺陷证明、不计分也不进门禁**；还要按实际代码、测试与产出验证。没有 git 历史时如实说不可用，不能把空结果说成“没有热点”。
+
+### 可选：SonarQube 体检灯（v1.14）
+
+当用户已自己用 SonarQube 扫描过项目并希望看“体检灯”时，运行 `auditkit sonar --slug "<slug>" --input "<issues.json>"`（离线读用户导出的 `api/issues/search` JSON），或用户明确指定本地服务后用 `--url http://localhost:9000 --project-key "<key>"`（token 只通过 `--token-env SONAR_TOKEN` 指定的环境变量读取，不把 token 写在命令行或写进结果）。
+
+它只把结果汇总成红/黄/绿/灰体检灯写到 `audits/<slug>/sonar.json`：灯色只看**非测试源码**的未解决 VULNERABILITY / BUG（数据未看全不给绿灯只给 gray），代码坏味（如 S3776 复杂度）与测试文件里的问题单独列出。**绝不改变评分、门禁、SARIF 或裁决，且成功生成时退出码恒为 0（red 也是 0）**。`auditkit sonar` 自己不安装或启动 SonarQube，也不要替用户为清零坏味做无关重构。
 
 ### 2) 完整 A/B/C/S 深度审计（用户明确要求完整评分/报告时）
 

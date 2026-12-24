@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v1.14.0 — 2026-12-24
+
+本轮把 SonarQube 作为**可选体检灯**接进来，延续 v1.13“只作线索、不进评分、不改门禁”的原则，不把外部规则严重度直接当裁判。
+
+- **新增 `auditkit sonar`（只读体检灯汇总器，`tools/auditlib/sonar.py`）**：读取用户自己跑出来的 SonarQube `api/issues/search` 结果（`--input FILE` 离线读导出文件，或 `--url URL --project-key KEY` 显式在线只读 API），写 `audits/<slug>/sonar.json` 的红/黄/绿/灰四档体检灯。固定带 `advisory_only=true`、`affects_scores=false`、`affects_gate=false`、`affects_sarif=false`、`affects_adjudicate=false`；**正常生成结果时退出码恒为 0（`red` 也是 0）**，不进入 A/B/C/S、`validate`、`adjudicate` 或 SARIF。命令自身不安装/不启动 SonarQube/Docker，也不运行 scanner。
+- **灯色只认源码 VULNERABILITY / BUG 与数据完整度，不认 SonarQube BLOCKER/CRITICAL 标签**：非测试源码或路径未映射部分（未解决）有 `VULNERABILITY` → red；否则上述范围有 `BUG` → yellow；明细已完整读取且上述范围两者均为 0 → green；明细未看全且已读部分未见上述 VULN/BUG → **gray（没看全绝不给绿灯）**。起因是本仓自扫的 303 条问题中 13 条 BLOCKER 全是 `python:S3516` 把 CLI `return 0` 误判、171 条 CRITICAL 中 129 条是 `S3776` 认知复杂度、2 条 BUG 全在测试文件里。`test_file_issues`、`resolved_excluded`、`unmapped_path_active` 与源码计数分开记账且恒等式自洽；`top_source_files` 按 `(vulnerability, bug, code_smell)` 排序；`noise_cues` 专门提示 S3516/S3776 噪声口径；存在 `hotspots.json` 时自动给出 `hotspot_overlap` 交叉线索。
+- **安全与失败关闭细节**：URL 拒绝内嵌账号密码、非 http(s)、query/fragment；`--token-env`（默认 `SONAR_TOKEN`）只从环境变量读 token 并以 Basic 头发送，token 绝不写入结果或标准输出/错误（URL/路径/消息字段经 `redact_text` 脱敏并限长）；路径经 `safe_relative_path` 防 `..`/盘符穿越；输入文件上限 50MB；坏 JSON / 缺 `issues` 数组 / 参数冲突 / HTTP 错误一律退出码 2 且**不覆盖已有有效 `sonar.json`**。在线拉取被 `--max-issues` 截断时额外用 3 个 `ps=1` 请求取服务端按类型精确未解决总数（标注含测试文件口径）。
+- **本机 Docker 端到端实测**：在 Windows Docker Desktop 上用固定标签 `sonarqube:25.12.0.117093-community` 启动容器（命名卷持久化、`127.0.0.1:9000` 回环绑定、限制 ES/Web 堆内存），改掉默认 `admin` 密码并生成独立 token 后，scanner 实扫总墙钟约 14–17 秒成功（末轮 16.6s）（按新 analysisId 与空队列确认 Compute Engine SUCCESS，防旧任务竞态）；`--url` 与 `--input` 两种模式对同一服务跑出一致 `green` 灯（源码 BUG/VULN 均为 0、测试 BUG 2 条单列、源码坏味与测试坏味之和等于服务端精确坏味总数），与 `hotspots` 交叉出 4 个优先人工排查文件。
+- **测试与文档**：新增 `tests/test_sonar_light.py`（灯色四档、部分数据不绿灯但保留已知红、测试/坏味不误报变灯、越界路径/密钥脱敏/去重/已解决排除、目标目录哈希只读不变、裁决与 SARIF 前后一致、坏输入不覆盖旧结果、URL 校验零网络拦截、分页/类型总数/Token 不落盘、HTTP 401 不泄 token、评分/裁决模块不引用 `sonar.json` 、独立复核后加固场景：含冒号 project_key 与后续页 components 路径还原、路径未映射 VULN/BUG 不误给绿、`resolved=False` 不被 ACCEPTED 状态误排、非法 IPv6/非 ASCII/权限/IncompleteRead 异常全部退出码 2 且不覆盖旧文件、真实回环双端口跨源 302 拒绝跟随 token 不外泄）同步 `docs/命令参考.md`、`docs/竞品吸收-首版.md` §4、`README.md`、`AGENTS.md`、`skills/ai-audit/SKILL.md`；版本升至 `1.14.0`（`pyproject.toml` / `core_base.VERSION` / SKILL 同步）。
 ## 未发布 — OCR 信号首轮实测与适配器状态修复
 
 - **首轮配对盲测已落盘**：新增 [`bench/ocr-signal-pilot/`](bench/ocr-signal-pilot/README.md)，用 `bench/real-world` 的 12 个真实开源改动（6 好 / 6 坏）比较“普通一次性审查”与“OpenCodeReview v1.15.1 **委派模式**”（真实 `ocr delegate preview/rule` JSON + 官方 delegate skill + 宿主模型只读审查），两臂同一模型、每案例一次；评论由独立上下文的另一个模型盲评（必须给出 commit 处代码证据），好坏标签来自确定性沙盒基准。本次样本结果：坏改动抓出 6/6 对 5/6，好改动上的评论 0 条对 6 条（6 条全部被判为非本次改动引入的缺陷）。报告同时写明限制：**不是原生模式**、两臂信息量不对等、样本小且只跑一次、裁决是 LLM 非人工金标准、**Token/耗时未采集**（因此没有任何成本结论）、OCR 默认不审测试与纯文档改动。`tests/test_ocr_signal_pilot.py` 会复算汇总、核对每条评论恰好裁决一次、确认未把未采集的成本写成结论，并检查产物不含本机绝对路径。
