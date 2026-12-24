@@ -14,7 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 
-VERSION = "1.14.0"
+VERSION = "1.15.0"
 
 
 TOOL_HOME = Path(__file__).resolve().parents[2]

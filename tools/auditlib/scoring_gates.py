@@ -126,6 +126,13 @@ def apply_gates(*, rubric, findings, A_val, B_val, C_val, S_val, dim_results, b_
                     comp_reasons.append(f"B 样本覆盖率 {float(sample_cov):.1%} < {min_cov:.0%}")
             except (TypeError, ValueError):
                 comp_reasons.append("B 样本覆盖率非法")
+    boundary_cov = out_in.get("boundary_coverage")
+    if isinstance(boundary_cov, dict) and boundary_cov.get("required"):
+        missing_b = [str(x) for x in (boundary_cov.get("missing") or [])]
+        if missing_b:
+            comp_reasons.append(
+                "冻结验收要求的业务边界样本未覆盖：" + "、".join(missing_b[:10]) + "（补 evalset --boundary 后重新 evaluate --apply）"
+            )
     for _r in single_pass["reasons"]:
         comp_reasons.append("一次审完未通过：" + _r)
     completeness_status = "complete" if not comp_reasons else "incomplete"

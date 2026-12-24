@@ -296,6 +296,16 @@ def validate_evaluation_binding(home: Path, adir: Path, scoring: dict, acceptanc
         errors.append(
             f"scoring.output.sample_coverage={sc_cov} 与 evaluate 原始结果复算的样本覆盖率 {agg_doc['sample_coverage']} 不一致"
         )
+    # 业务边界样本覆盖绑定：复算值只认冻结 acceptance.json + evalsets/<name>.json，手改 scoring.json 无效
+    exp_bc = agg_doc.get("boundary_coverage") or {"required": [], "missing": []}
+    got_bc = out.get("boundary_coverage")
+    if exp_bc.get("required"):
+        if got_bc != exp_bc:
+            errors.append(
+                "scoring.output.boundary_coverage 与冻结边界要求及固定样本集复算值不一致（禁止手改或删除绕过，请重新运行 evaluate --apply）"
+            )
+    elif got_bc is not None:
+        errors.append("scoring.output.boundary_coverage 非空但冻结验收未声明 boundary_requirements（请重新运行 evaluate --apply 同步）")
     if agg_doc["stale_samples"]:
         errors.append(
             "evaluate 之后冻结样本内容已变化（sha256 不再新鲜）: " + ", ".join(agg_doc["stale_samples"][:5]) +
@@ -312,6 +322,8 @@ def validate_evaluation_binding(home: Path, adir: Path, scoring: dict, acceptanc
                                  ("stale_samples", agg_doc["stale_samples"])):
                 if evaluation.get(key) != exp_val:
                     errors.append(f"evaluation.json 的 {key}={evaluation.get(key)!r} 与复算值 {exp_val!r} 不一致")
+            if exp_bc.get("required") and evaluation.get("boundary_coverage") != exp_bc:
+                errors.append("evaluation.json 的 boundary_coverage 与冻结边界要求及固定样本集复算值不一致")
             ecrit = evaluation.get("criteria") or {}
             for cid in acc_ids:
                 exp = expected_crits[cid]

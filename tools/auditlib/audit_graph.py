@@ -22,6 +22,7 @@ from .core import (
     redact_text, resolve_target, sha256_file, slug_ok_or_raise, walk_and_hash, write_json,
 )
 from .agentguard import summarize_coding_agent_surface
+from .func_complexity import scan_function_complexity  # noqa: F401
 
 
 
@@ -276,6 +277,11 @@ def cmd_checks(args) -> int:
         "secret_findings": secret_findings,
         "test_files": test_files,
         "code_files": code_files,
+        "function_complexity": scan_function_complexity(
+            target,
+            [rel for rel, meta in file_meta.items()
+             if Path(rel).suffix.lower() in CODE_EXTS and not is_test_path(rel) and meta["size"] <= 600_000],
+        ),
         "overengineering_candidate_count": len(candidates),
         "overengineering_candidate_kinds": by_kind,
         "overengineering_candidates": candidates,

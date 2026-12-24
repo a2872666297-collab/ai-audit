@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v1.15.0 — 2026-12-24
+
+本轮按用户授权落地两项纯本地、零第三方依赖的内置增强：**Python 函数级臃肿/复杂度确定性线索**与**产出验收业务边界冻结样本及完整性门禁**。不装外部扫描器、不改 A/B/C/S 权重公式、向后兼容未声明边界的旧档案。
+
+- **轻量 Python 函数复杂度/嵌套线索（`tools/auditlib/func_complexity.py`）**：纯标准库 `ast` 计算函数体跨度行数 `body_lines`、控制流最大嵌套深度 `max_nesting`（`if/for/async for/while/try`，`elif` 与上级 `if` 同级不虚增、不跨嵌套 `def/class/lambda` 边界）与圈复杂度代理 `cyclomatic`。默认启发式阈值 `body_lines>80`、`max_nesting>=4`、`cyclomatic>10`（明确标注**非行业标准**）。接入 `deepchecks.json` 的 `modules.function_complexity`（支撑必评项 `arch-cohesion`）与 `auditkit checks` 顶层 `function_complexity` 字段（**不放入** `overengineering_candidates`）。只作确定性线索，不直接扣分、不改门禁；测试文件排除，语法错误文件与未覆盖的非 Python 代码文件数单独记账，不冒充已检查。
+- **产出验收业务边界冻结样本**（`evaluation.py`、新增纯辅助模块 `boundary_eval.py`、`scoring_gates.py`、`evaluation_binding.py`）：
+  - `acceptance --boundaries L1 L2 ...` 将业务边界标签纳入 `frozen_hash` 冻结（防事后根据评测结果增删边界要求）；未传 `--boundaries` 时 `frozen_core` 不写该键，**旧调用冻结哈希与旧版逐字节一致**。
+  - `evalset --boundary LABEL=PATH`（可重复，可与 `--files` 组合，同一文件自动合并 `boundaries` 标签）显式指定业务边界样本，输出 `missing_boundary_requirements` 提示。
+  - `evaluate` 输出 `boundary_coverage`（`required/covered/missing/labels_present/status`）。冻结标准声明了边界要求而固定样本集漏配（`missing` 非空）时，`score` 判 **`completeness.status=incomplete`、`verdict.code=incomplete`**；边界样本在集内但评测非 `pass` 时沿用原规则，对应准则最高 L2（`fail` 占比高则 L0）。
+  - **防手改绕过**：`evaluation_binding` 从磁盘 `acceptance.json` 与 `evalsets/<name>.json` 复算 `boundary_coverage`，与 `scoring.json` / `evaluation.json` 强比对；手改或删除 `scoring.output.boundary_coverage` 时 `score`/`validate` 拒绝。
+  - **向后兼容**：未声明 `boundary_requirements` 时，`evaluate --apply` 不写 `scoring.output.boundary_coverage`，`score` 完整度与 B 等级行为完全不变。
+- **修复 F-001（`auditkit backup` 自递归复制自身备份目录）**：`cmd_backup` 遍历 `iter_files(target)` 时先解析路径并跳过正在写入的备份目录子树（`broot`），默认 `--home` 位于被备份目标内时不再把 `backups/<tag>/files` 当源文件递归复制（此前实测可套娃写出 8 万余文件直至 Windows 路径超限）；外部 `--home` 备份行为与 manifest 字段不变。
+- **修复 F-002（`review-change collect --base` 漏本地未跟踪新文件）**：`collect_git_diff` 在显式 `--base` 分支现在同样拼接 `_untracked_diffs`（排除已在 `git diff` 出现的路径防重复，写入 `meta.untracked_files`），本地提交前用 `--base HEAD` 预检也能覆盖新建源码与测试文件（此前 `test_files_changed_count=0`、`no_test_change=true` 误报）。
+- **子 Agent 策略更新（AGENTS.md §9 + 架构设计报告第十章）**：按用户 2026-12-24 授权，删除「不启用子 Agent（除非用户明确要求）」禁令，改为允许按需自行派生独立子 Agent（独立只读复核、并行调研等），须保持只读/最小权限、不替代主 Agent 定级算分并如实披露上下文隔离与 `independence_level`；同步更新 `docs/架构设计报告.md` 第十章说明。
+- **模块内聚控制与测试**：`evaluation.py` 保持在 400 行以内（398 行）、`cli.py` 393 行，未新增 >400 行超大模块或上帝文件。版本号 `1.15.0` 在 `core_base.VERSION`、`pyproject.toml`、`SKILL.md` 三处同步；新增 `tests/test_function_complexity.py`、`tests/test_boundary_evalset.py`、`tests/test_fixes_v115.py`。
+
 ## 未发布 — OCR 原生模式对照落盘与运行口径修正
 
 - **新增实测三落盘数据（完整跑完 + 盲裁 + 真实 Token/墙钟采集）**：`bench/ocr-signal-pilot/results/2026-12-24-mplan-native/`——在 MiniMax M Plan `DeepSeek-Flash` 同端点同模型下比较“OCR 原生模式”与“普通一次性审查”。本次 12 案例单次样本结果：坏改动抓出普通臂 6/6 vs OCR 原生 5/6（漏 `packaging-bad`），好改动评论 5 条 vs 1 条（真缺陷均 0）；Token 合计 11,251 vs 1,429,033（约 127×），墙钟 25.8s vs 610.1s（约 24×）。报告如实写明限制：普通臂 `reasoning_effort=none` 而 OCR `--effort low` 思考强度不对等、样本小单次运行、LLM 裁决非人工金标准。

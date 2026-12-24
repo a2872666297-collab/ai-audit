@@ -15,6 +15,10 @@ from .core import (
     resolve_target, sha256_file, sha256_text, slug_ok_or_raise, write_json,
 )
 from .scoring import normalize_weights
+from .boundary_eval import (
+    compute_boundary_coverage, normalize_boundary_labels, parse_boundary_spec, sample_from_file,
+)
+
 
 def _select_samples_payload(base: Path, count: int, seed: int, exts) -> dict:
     if count < 1:
@@ -121,8 +125,13 @@ def cmd_acceptance(args) -> int:
         c["weight"] = float(norm[c["id"]])
     weight_sum = float(sum(d(c["weight"]) for c in criteria))
 
+    boundary_reqs = normalize_boundary_labels(args.boundaries)
+
     frozen_core = {"template": tid, "template_name": tpl["name"], "criteria": criteria,
                    "level_anchors": acceptance.get("level_anchors", {}), "sampling": acceptance.get("sampling", {})}
+    # 仅在显式声明业务边界要求时纳入 frozen_core：未声明的旧调用 frozen_hash 完全不变（向后兼容）
+    if boundary_reqs:
+        frozen_core["boundary_requirements"] = boundary_reqs
     fhash = _canonical_hash(frozen_core)
     acc_path = adir / "acceptance.json"
     prev = load_json(acc_path) if acc_path.exists() else None
@@ -142,14 +151,15 @@ def cmd_acceptance(args) -> int:
     sheet.update({
         "slug": slug, "revision": revision, "frozen_at": now_iso(), "frozen_hash": fhash,
         "note": note, "history": history,
-        "basis_summary": {"explicit": sum(1 for c in criteria if c["basis"] == "explicit"),
-                          "inferred": sum(1 for c in criteria if c["basis"] != "explicit")},
+        "basis_summary": {"explicit": sum(1 for c in criteria if c["basis"] == "explicit"), "inferred": sum(1 for c in criteria if c["basis"] != "explicit")},
+        "boundary_requirements": boundary_reqs,
     })
     write_json(acc_path, sheet)
     print(json.dumps({
         "slug": slug, "revision": revision, "frozen_hash": fhash, "template": tid,
         "criteria": len(criteria), "criteria_weights_sum": weight_sum,
         "basis_summary": sheet["basis_summary"],
+        "boundary_requirements": boundary_reqs,
         "criteria_list": [{"id": c["id"], "name": c["name"], "weight": c["weight"], "source": c["source"], "basis": c["basis"]} for c in criteria],
         "file": str(acc_path),
     }, ensure_ascii=False, indent=2))
@@ -163,27 +173,26 @@ def cmd_evalset(args) -> int:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,40}", args.name or ""):
         raise AuditError("evalset 名称只能包含字母、数字、点、下划线和连字符")
     explicit = [str(x) for x in (getattr(args, "files", None) or [])]
+    boundary_specs = [parse_boundary_spec(s) for s in (getattr(args, "boundary", None) or [])]
     base = resolve_target(args.dir) if getattr(args, "dir", None) else Path.cwd().resolve()
-    if explicit:
-        samples_in = []
+    if explicit or boundary_specs:
+        merged: dict[str, dict] = {}
         for i, item in enumerate(explicit, 1):
-            raw = Path(item)
-            cands = [raw] if raw.is_absolute() else [base / raw, Path.cwd() / raw]
-            p = next((c.resolve() for c in cands if c.is_file()), None)
-            if p is None:
-                raise AuditError(f"第 {i} 个样本文件不存在: {item}")
             try:
-                rel = p.relative_to(base).as_posix()
-            except ValueError:
-                rel = p.as_posix()
-            st = p.stat()
-            samples_in.append({"rel": rel, "path": str(p), "sha256": sha256_file(p), "role": "explicit",
-                               "size": st.st_size,
-                               "mtime": datetime.fromtimestamp(st.st_mtime).astimezone().isoformat(timespec="seconds")})
+                rec = sample_from_file(item, base, "explicit")
+            except AuditError as exc:
+                raise AuditError(f"第 {i} 个样本文件不存在: {item}") from exc
+            merged[rec["rel"]] = rec
+        for label, path_str in boundary_specs:
+            rec = sample_from_file(path_str, base, "boundary")
+            target_rec = merged.get(rec["rel"]) or rec
+            target_rec["boundaries"].append(label)
+            merged[rec["rel"]] = target_rec
+        samples_in = list(merged.values())
         payload = {"dir": str(base), "total": len(samples_in), "count": len(samples_in), "seed": args.seed, "samples": samples_in}
     else:
         if not getattr(args, "dir", None):
-            raise AuditError("evalset 需要 --dir，或用 --files 显式列样本文件（v1.1 可点名交付索引里的主交付物）")
+            raise AuditError("evalset 需要 --dir、--files 或 --boundary 之一（--files 可跨目录点名主交付物，--boundary 点名业务边界样本）")
         exts = None
         if args.ext:
             exts = {e.strip().lower() if e.strip().startswith(".") else "." + e.strip().lower() for e in args.ext.split(",") if e.strip()}
@@ -194,12 +203,18 @@ def cmd_evalset(args) -> int:
     if path.exists() and not args.force:
         raise AuditError(f"评测样本集已存在: {args.name}；如需重建请加 --force（哈希已变，需重新评测）")
     samples = [{"rel": s["rel"], "path": s["path"], "sha256": s["sha256"], "role": s["role"],
-                "size": s["size"], "mtime": s["mtime"]} for s in payload["samples"]]
-    obj = {"name": args.name, "slug": slug, "created_at": now_iso(), "dir": str(base),
-           "seed": args.seed, "ext": args.ext or "", "count": len(samples), "samples": samples,
+                "boundaries": sorted(set(s.get("boundaries") or [])), "size": s["size"], "mtime": s["mtime"]} for s in payload["samples"]]
+    boundary_labels = sorted({b for s in samples for b in s["boundaries"]})
+    obj = {"name": args.name, "slug": slug, "created_at": now_iso(), "dir": str(base), "seed": args.seed, "ext": args.ext or "",
+           "count": len(samples), "samples": samples, "boundary_labels": boundary_labels,
            "samples_hash": _canonical_hash([[s["rel"], s["sha256"]] for s in samples])}
     write_json(path, obj)
+    missing_reqs = []
+    acc_p = adir / "acceptance.json"
+    if acc_p.exists():
+        missing_reqs = [b for b in (load_json(acc_p).get("boundary_requirements") or []) if b not in boundary_labels]
     print(json.dumps({"slug": slug, "evalset": args.name, "count": len(samples), "roles": [s["role"] for s in samples],
+                      "boundary_labels": boundary_labels, "missing_boundary_requirements": missing_reqs,
                       "samples_hash": obj["samples_hash"], "file": str(path)}, ensure_ascii=False, indent=2))
     return 0
 
@@ -303,8 +318,8 @@ def _aggregate_evaluation(acceptance: dict, evalset: dict, doc) -> dict:
         if r["fresh"] and r["verdict"] in {"pass", "partial", "fail"}:
             evaluated_samples.add(r["sample"])
     overall_cov = round(len(evaluated_samples) / len(samples), 4)
-    return {"samples": len(samples), "stale_samples": stale_samples,
-            "sample_coverage": overall_cov, "criteria": agg}
+    return {"samples": len(samples), "stale_samples": stale_samples, "sample_coverage": overall_cov, "criteria": agg,
+            "boundary_coverage": compute_boundary_coverage(acceptance, samples)}
 
 
 def cmd_evaluate(args) -> int:
@@ -332,6 +347,7 @@ def cmd_evaluate(args) -> int:
         "results_hash": results_hash, "results_file": snapshot_name,
         "samples": agg_doc["samples"], "stale_samples": stale_samples,
         "sample_coverage": overall_cov, "criteria": agg,
+        "boundary_coverage": agg_doc["boundary_coverage"],
     }
     applied = []
     missing = []
@@ -356,6 +372,10 @@ def cmd_evaluate(args) -> int:
                 cleared_overrides.append(cid)
             applied.append(cid)
         out["sample_coverage"] = overall_cov
+        if agg_doc["boundary_coverage"]["required"]:
+            out["boundary_coverage"] = agg_doc["boundary_coverage"]
+        else:
+            out.pop("boundary_coverage", None)
         out["evalset"] = {"name": args.evalset, "samples_hash": evalset.get("samples_hash"),
                           "evaluated_at": evaluation["evaluated_at"], "results_hash": results_hash,
                           "results_file": snapshot_name}
@@ -368,6 +388,7 @@ def cmd_evaluate(args) -> int:
     print(json.dumps({
         "slug": slug, "evalset": args.evalset, "samples": agg_doc["samples"], "stale_samples": stale_samples,
         "sample_coverage": overall_cov,
+        "boundary_coverage": agg_doc["boundary_coverage"],
         "criteria": {cid: {"suggested_level": a["suggested_level"], "state": a["state"], "avg": a["avg"],
                            "counts": a["counts"], "sample_coverage": a["sample_coverage"],
                            "full_coverage": a["full_coverage"]} for cid, a in agg.items()},

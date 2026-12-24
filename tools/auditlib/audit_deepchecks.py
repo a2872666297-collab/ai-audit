@@ -25,6 +25,7 @@ from .agentguard import summarize_coding_agent_surface
 from .agent_practice import agent_practice_payload
 from .audit_complexity import _complexity_cost_payload  # noqa: F401
 from .audit_graph import build_import_graph  # noqa: F401
+from .func_complexity import scan_function_complexity  # noqa: F401
 
 
 
@@ -97,6 +98,7 @@ def _deepchecks_payload(target: Path, slug: str, home: Path | None = None, adir:
         "oversized_count": sum(1 for v in lines.values() if v > 400), "god_count": sum(1 for v in lines.values() if v >= 800),
         "high_fanout_count": sum(1 for v in fan_out.values() if v >= 25),
         "oversized_modules": oversized, "god_modules": god, "high_fanout_modules": high_fanout, "top_fanin": top_fanin,
+        "function_complexity": scan_function_complexity(target, code_rels),
     }
 
     # ---- B. 子项目覆盖 ----

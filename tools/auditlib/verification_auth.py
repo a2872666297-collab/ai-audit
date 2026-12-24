@@ -195,6 +195,7 @@ def cmd_backup(args) -> int:
         shutil.rmtree(broot)
     files_dir = broot / "files"
     files_dir.mkdir(parents=True, exist_ok=True)
+    broot_resolved = broot.resolve()
     files = {}
     redacted_files = {}
     excluded_sensitive = []
@@ -202,6 +203,14 @@ def cmd_backup(args) -> int:
     include_sensitive = bool(getattr(args, "include_sensitive", False))
     agg = hashlib.sha256()
     for p in iter_files(target):
+        try:
+            p_res = p.resolve()
+        except OSError:
+            continue
+        # v1.15（F-001）：默认 home 位于 target 内时，broot 已创建在 target 下；
+        # 必须跳过正在写入的备份目录自身，否则会把 backups/<tag>/files 当源文件递归复制。
+        if p_res == broot_resolved or broot_resolved in p_res.parents:
+            continue
         rel = safe_relative_path(p.relative_to(target).as_posix(), "待备份文件路径")
         if not include_sensitive and is_secret_like_name(p.name):
             # 默认不把 .env / 私钥 / 凭据文件复制进审计备份目录

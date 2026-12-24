@@ -8,7 +8,7 @@ description: >
   不做：不自动修改被审项目文件、不自动 git commit/push、不把审计结论当成修改代码的授权；
   运行被审项目的测试命令前须已获用户明确同意（用户主动要求跑测试/验证即视为同意），未同意时先展示确切命令。
 metadata:
-  version: "1.14.0"
+  version: "1.15.0"
 ---
 
 # ai-audit（跨环境独立审计与改动评审）
@@ -54,6 +54,11 @@ metadata:
 - `tests.count` 与 `cues`：没有测试、文档声明的验证命令等线索。
 
 **必须如实说明**：`precheck` 只是确定性静态预检，**不给 A/B/C/S 分**，也不等于完整审计通过。返回的 `slug` 请记下来，后续审同一项目沿用同一个 slug，档案才不会散。
+
+### 函数级臃肿线索与业务边界冻结样本（v1.15）
+
+- **函数级确定性线索**：跑 `deepchecks` 后读 `modules.function_complexity`（或 `checks` 顶层的 `function_complexity`），给出 Python 非测试源码中函数体跨度 `body_lines>80`、控制流最大嵌套 `max_nesting>=4`（`elif` 不虚增、不跨嵌套函数边界）、圈复杂度代理 `cyclomatic>10` 的候选清单与计数。这些是**启发式默认值、非行业标准**，只作 `arch-cohesion` 等项的参考线索，**不直接扣分**；非 Python 代码文件数单独列为未覆盖，不要冒充已检查，也不要为了清零指标做无关重构。
+- **业务边界冻结样本**：产出验收建固定样本集前，先用 `acceptance --slug "<slug>" --boundaries <标签...>`（如 `empty_input max_size invalid_input`）把业务关键边界冻结进验收标准（纳入 `frozen_hash`），再用 `evalset --slug "<slug>" --name main --files <主交付物...> --boundary <标签>=<边界样本路径>`（`--boundary` 可重复）配齐对应边界样本。声明边界后漏配任一要求标签，`score` 会判 `completeness=incomplete`；手改 `boundary_coverage` 会被 `evaluate` 绑定复算拒绝。边界样本在集内但 verdict 非 `pass` 时，对应准则不能得 L3。未声明 `--boundaries` 的旧项目行为不变（向后兼容），但报告须写明“未专门冻结业务边界样本”，不能把 L3 说成边界已验收。
 
 ### 可选：git 历史热点透镜
 

@@ -165,7 +165,8 @@ def parse_unified_diff(text: str) -> dict:
     return {"files": files, "files_count": len(files), "lines_added": total_added, "lines_removed": total_removed}
 
 
-def _untracked_diffs(target: Path, limit: int = 50, max_bytes: int = 500_000) -> tuple[str, list[str]]:
+def _untracked_diffs(target: Path, limit: int = 50, max_bytes: int = 500_000,
+                     exclude: set[str] | None = None) -> tuple[str, list[str]]:
     proc = subprocess.run(["git", "-C", str(target), "ls-files", "--others", "--exclude-standard", "-z"],
                           capture_output=True, timeout=30)
     if proc.returncode != 0:
@@ -173,9 +174,12 @@ def _untracked_diffs(target: Path, limit: int = 50, max_bytes: int = 500_000) ->
     raw_names = (proc.stdout or b"").decode("utf-8", errors="replace").split("\x00")
     chunks: list[str] = []
     included: list[str] = []
+    skip = set(exclude or ())
     for rel in sorted(x for x in raw_names if x):
         if len(included) >= limit:
             break
+        if rel in skip:
+            continue
         p = target / rel
         try:
             if not p.is_file() or p.is_symlink() or p.stat().st_size > max_bytes:
@@ -217,7 +221,13 @@ def collect_git_diff(target: Path, staged: bool = False, base: str | None = None
         p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
         if p.returncode != 0:
             raise AuditError(f"git diff {base} 失败: {(p.stderr or '')[:300]}")
-        return p.stdout or "", meta
+        diff_out = p.stdout or ""
+        # v1.15（F-002）：显式 --base 也必须带上本地未跟踪新文件（git diff 不含 untracked）；
+        # 排除已在 git diff 出现的路径，防止 tracked→rm --cached 等场景重复计入同一文件。
+        seen = {m.group(1) for m in re.finditer(r"^diff --git a/(.+?) b/.+$", diff_out, re.M)}
+        ut_diff, ut_names = _untracked_diffs(target, exclude=seen)
+        meta["untracked_files"] = ut_names
+        return diff_out + ut_diff, meta
 
     head = subprocess.run(["git", "-C", str(target), "rev-parse", "--verify", "HEAD"], capture_output=True, timeout=15)
     if head.returncode == 0:
