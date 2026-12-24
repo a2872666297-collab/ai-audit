@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .core import AuditError, load_json
 from .evaluation import _aggregate_evaluation, _results_canonical_hash
+from .freeze_integrity import freeze_integrity_issues
 
 
 def _load_evidence_map(adir: Path) -> dict[str, dict]:
@@ -101,6 +102,9 @@ def validate_evaluation_binding(home: Path, adir: Path, scoring: dict, acceptanc
     meta = out.get("evalset") if isinstance(out.get("evalset"), dict) else None
 
     if not meta:
+        fi_e0, fi_w0 = freeze_integrity_issues(acceptance, None, "")
+        errors.extend(fi_e0)
+        warnings.extend(fi_w0)
         if has_scored or evaluation:
             errors.append(
                 "B 类产出符合度缺少 evaluate 绑定：scoring.output.evalset 缺失，已评 B 准则等级不得手填。"
@@ -125,6 +129,9 @@ def validate_evaluation_binding(home: Path, adir: Path, scoring: dict, acceptanc
                 f"scoring.output.evalset.samples_hash={meta.get('samples_hash')} 与固定样本集 "
                 f"evalsets/{name}.json 的 samples_hash={evalset.get('samples_hash')} 不一致"
             )
+    fi_e1, fi_w1 = freeze_integrity_issues(acceptance, evalset, name)
+    errors.extend(fi_e1)
+    warnings.extend(fi_w1)
     if not meta.get("results_hash"):
         errors.append("scoring.output.evalset.results_hash 缺失，无法核对 B 等级来源")
         return errors, warnings

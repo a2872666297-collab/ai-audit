@@ -188,6 +188,12 @@ def compute_scores(scoring: dict, rubric: dict, findings=None, evidence=None, ct
     single_pass = _gates["single_pass"]
     ev_quality = _gates["ev_quality"]
 
+    out_summary = {"template": out_in.get("template"), "template_name": out_in.get("template_name"),
+                   "criteria": b_items, "sample_coverage": out_in.get("sample_coverage")}
+    # v1.15.1：声明了业务边界时在 scores.json 的 output 同步回写 boundary_coverage，便于直接查看 incomplete 原因
+    if isinstance(out_in.get("boundary_coverage"), dict) and out_in["boundary_coverage"].get("required"):
+        out_summary["boundary_coverage"] = out_in["boundary_coverage"]
+
     return {
         "slug": project.get("slug") or scoring.get("slug"),
         "rubric_version": rubric.get("version"),
@@ -198,8 +204,7 @@ def compute_scores(scoring: dict, rubric: dict, findings=None, evidence=None, ct
         "verdict": verdict,
         "findings_summary": findings_summary,
         "dimensions": dim_results,
-        "output": {"template": out_in.get("template"), "template_name": out_in.get("template_name"),
-                   "criteria": b_items, "sample_coverage": out_in.get("sample_coverage")},
+        "output": out_summary,
         "proportionality": prop_details,
         "evidence_quality": ev_quality,
         "single_pass": single_pass,

@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## v1.15.1 — 2026-12-24
+
+本轮按用户连续明确指令，一次性落地独立复核（R-001/R-002 等）提出的**全部**非阻塞加固与备查建议，不改 A/B/C/S 评分权重、不改 `complete` 门禁公式与旧 `frozen_hash` 哈希公式：
+
+- **冻结基准防篡改：`frozen_hash` 与 `samples_hash` 均从磁盘内容复算校验**（新增纯函数模块 `tools/auditlib/freeze_integrity.py`，接入 `evaluation.py`、`evaluation_binding.py`）：
+  - `frozen_hash` 公式完全不变（未声明边界时 `frozen_core` 不含新键，旧哈希逐字节一致），但 `evaluate`（含预览与 `--apply`）、`score`、`validate` 现在都会从 `acceptance.json` 实际内容重算并与存储 `frozen_hash` 强比对——手改准则/权重/`boundary_requirements` 而保留原哈希一律拒绝。
+  - 新建固定样本集写 `samples_hash_version: 2`，`samples_hash` 覆盖 `[rel, sha256, sorted(boundaries)]`；校验侧从 `evalsets/<name>.json` 的 `samples` 实际内容复算，而非只比两个存储字段——修复了「手改 `evalsets` 边界标签并同步改 `boundary_coverage`、不动 `samples_hash` 即可把 `incomplete` 刷成 `complete` 且过 `validate`」的绕过链。
+  - **旧档案兼容与防降级**：无版本号的旧 v1 样本集仍按 v1 公式复算校验（仍防手改 `rel`/`sha256`）。未声明业务边界的旧档案正常兼容 `evaluate`/`score`/`validate`（仅给非阻断 warning）；**已声明 `boundary_requirements` 时，`evaluate`/`score`/`validate` 一律拒绝 v1 样本哈希**（堵死「把 v2 样本集改标签后降级成 v1 哈希以绕过绑定」的降级攻击），须用 `evalset --force` 重建 v2 样本集并重新 `evaluate --apply` 一次升级。该规则经独立复核 R-002/R-003 两轮打回发现并加固：`samples_hash_version` 严格白名单仅允许整数 `2`（`None`/缺省才走历史 v1），任何其它显式版本值（`1`/`0`/`99`/`True`/`"2"` 等）一律判不匹配拒绝，`count`/`boundary_labels` 与 `samples` 不一致也拒绝；并如实披露无密钥哈希链的安全边界（防部分/单侧篡改与版本混淆，离线伪造全套与官方逐字节等价产物等价于重跑官方命令本身，不虚称防全量重算）。
+- **`scores.json` 回写与 `validate` 绑定**：`compute_scores` 在声明业务边界时于 `scores.json` 的 `output` 同步回写 `boundary_coverage`（未声明项目输出不变），`validate` 强比对 `scores.json` 的 `output.boundary_coverage` 与复算值一致，手改或删除均被拒绝。
+- **补丁字节保真与路径解析修复**（`change_diff.py`、`change_patch.py`）：
+  - `_untracked_diffs` 输出标准 git 短 `index` 行、git 原生空文件块（`index 0000000..e69de29`，真实 `git apply` 实测可创建 0 字节文件，旧格式会报 128）与 `\ No newline at end of file` 标记，特殊字符路径按 git C 风格转义。
+  - `parse_unified_diff` 记录 `no_newline_at`；`change_patch` 新建/修改/反向回滚均按标记与原文换行状态精确还原尾换行，并用 `newline=""` 读取、`write_bytes` 写入——修复了 Windows 下把 LF 强转 `\r\n` 及无条件给新建文件补换行的问题。
+  - `_clean_git_path` 仅在制表符后紧跟 `YYYY-MM-DD` 时剥离时间戳后缀，不再截断文件名中真实的 tab。
+  - `collect_git_diff --base` 的 `seen` 去重集合改用 `git -c core.quotepath=false diff --name-only -z` 精确路径（失败时回退解析 diff 文件头路径），修复 `core.quotepath` 八进制转义中文路径在「`git rm --cached` 后再改内容」场景下同名 `deleted`+`is_new` 重复计数。
+- **`function_complexity` 口径完善**（`func_complexity.py`、`audit_graph.py`、`audit_deepchecks.py`）：
+  - `_NESTING_NODES` 补入 `ast.TryStar`（`except*` 块嵌套层数不再少算，`except*` 分支仍只由 `ast.ExceptHandler` 在 `cyclomatic` 中计一次）。
+  - **lambda 单独逐个测量并输出**：每个 lambda 单独计算 `body_lines`/`max_nesting`/`cyclomatic`，在顶层 `lambda_functions`（按圈复杂度与行数排序最多列前 20 个）及 `lambdas_total`/`lambdas_listed`/`lambdas_flagged_count`/`lambda_policy` 中列出；不混入 `functions_total`，也不并入外层函数。
+  - 去掉 `checks`/`deepchecks` 传给 `scan_function_complexity` 的 600KB 预过滤（超限 `.py` 正确计入 `python_files_listed` 与 `oversize_python_files_count`/`unreadable_or_oversize_count`，不静默漏掉）；`checks` 的 `function_complexity` 排除目录与 `deepchecks` 的 `excluded_tops` 对齐（模块依赖图/行数 `code_rels` 口径不变）。
+- **测试隔离修复**：`tools/bridge_soak.py` 的 `do_precheck_subproc` 补上 `--home str(home)`，soak 压测不再把 `app-*` 预检夹具写进仓库默认 `audits/` 与 `registry.json`。
+- **文档与测试**：`docs/命令参考.md` 精确区分函数内 `meta["untracked_files"]` 与落盘 `source_meta.untracked_files` 并同步上述口径；`docs/架构设计报告.md` 第十章原 V1 观察条件加「历史观察条件」前缀。新增 `tests/test_review_hardening_v1151.py`、`tests/test_freeze_integrity.py` 与 `tests/test_samples_hash_version_whitelist.py`（含真实 `subprocess` 调用 `auditkit validate/score/evaluate` 的篡改与降级拒绝测试），未修改任何既有测试文件；版本号 `1.15.1` 三处同步。
+
 ## v1.15.0 — 2026-12-24
 
 本轮按用户授权落地两项纯本地、零第三方依赖的内置增强：**Python 函数级臃肿/复杂度确定性线索**与**产出验收业务边界冻结样本及完整性门禁**。不装外部扫描器、不改 A/B/C/S 权重公式、向后兼容未声明边界的旧档案。

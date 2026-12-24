@@ -110,6 +110,10 @@ def cmd_validate(args) -> int:
         sc_comp = scores_file.get("completeness") or {}
         if rc.get("status") != sc_comp.get("status"):
             errors.append("scores.json 的 completeness 与复算不一致，请重新运行 auditkit score")
+        exp_bc_o = (recomputed.get("output") or {}).get("boundary_coverage")
+        got_bc_o = (scores_file.get("output") or {}).get("boundary_coverage")
+        if exp_bc_o != got_bc_o:
+            errors.append("scores.json 的 output.boundary_coverage 与复算不一致（被手改或删除），请重新运行 auditkit score")
         rv = recomputed.get("verdict") or {}
         sv2 = scores_file.get("verdict") or {}
         for fld in ("code", "raw_grade", "effective_grade"):

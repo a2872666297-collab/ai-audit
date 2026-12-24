@@ -7,10 +7,14 @@
 
 指标口径（固定可复算）：
 - body_lines：从函数首条语句（含 docstring）到末行的跨度行数（end_lineno - body[0].lineno + 1）。
-- max_nesting：控制流结构（if / for / async for / while / try）最大嵌套层数；
+- max_nesting：控制流结构（if / for / async for / while / try，含 try*/except* 对应的 ast.TryStar）最大嵌套层数；
   elif（AST 中为 orelse 里的 If）与上一级 if 同级，不虚增嵌套；不跨嵌套 def/class/lambda 边界。
 - cyclomatic：经典 McCabe 扩展代理，1 + If/For/AsyncFor/While/ExceptHandler/IfExp 各 1
-  + BoolOp(len(values)-1) + 推导式 if 过滤条件数；嵌套 def/class/lambda 内部单独成函数计算，不并入外层。
+  + BoolOp(len(values)-1) + 推导式 if 过滤条件数（try* 的 except* 处理器同样以 ExceptHandler 计入）；
+  嵌套 def/class/lambda 边界隔离、不并入外层（其中 def 单独成函数计算）。
+统计边界（如实披露，不静默漏记）：
+- lambda 单独按表达式测量指标并列入 lambda_functions（排序取前 20 个，总数见 lambdas_total），不混入 functions_total，其内部分支也不并入外层函数。
+- 超过 _MAX_FILE_BYTES（600KB）或不可读的 .py 不读取解析，但计入 python_files_listed 及 oversize/unreadable 计数。
 仅覆盖 Python 源码（默认调用方排除测试文件）；非 Python 代码文件数量单独记账，绝不冒充已检查。
 """
 
@@ -28,13 +32,13 @@ FUNCTION_COMPLEXITY_THRESHOLDS = {
     "cyclomatic": 10,
 }
 
-_NESTING_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try)
+_NESTING_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.TryStar)
 _DEF_BOUNDARIES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 _TOP_LIST_LIMIT = 20
 _MAX_FILE_BYTES = 600_000
 
 
-def _max_nesting(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
+def _max_nesting(fn: ast.AST) -> int:
     stack: list[tuple[ast.AST, int]] = [(fn, 0)]
     max_depth = 0
     while stack:
@@ -56,7 +60,7 @@ def _max_nesting(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
     return max_depth
 
 
-def _cyclomatic(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
+def _cyclomatic(fn: ast.AST) -> int:
     stack = [c for c in ast.iter_child_nodes(fn) if not isinstance(c, _DEF_BOUNDARIES)]
     score = 1
     while stack:
@@ -86,12 +90,27 @@ def _iter_functions(root: ast.AST, prefix: str = ""):
             yield from _iter_functions(node, prefix)
 
 
+def _iter_lambdas(root: ast.AST, prefix: str = ""):
+    """按作用域顺序逐个产出 lambda（含嵌套 lambda），每个 AST Lambda 节点恰好产出一次。"""
+    for node in ast.iter_child_nodes(root):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            qual = f"{prefix}.{node.name}" if prefix else node.name
+            yield from _iter_lambdas(node, qual)
+        elif isinstance(node, ast.Lambda):
+            qual = f"{prefix or '<module>'}.<lambda@L{node.lineno}:C{node.col_offset}>"
+            yield qual, node
+            yield from _iter_lambdas(node, qual)
+        else:
+            yield from _iter_lambdas(node, prefix)
+
+
 def analyze_python_source(text: str, rel_path: str = "") -> dict:
-    """解析单份 Python 源码并返回其中全部函数的确定性指标（语法错误如实记录，不抛异常）。"""
+    """解析单份 Python 源码并返回其中 def 函数与 lambda 的确定性指标（语法错误如实记录，不抛异常）。"""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError, TypeError, RecursionError, MemoryError) as exc:
-        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200], "functions": []}
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200], "functions": [],
+                "lambdas_count": 0, "lambdas": []}
     out = []
     for qual, node in _iter_functions(tree):
         end_lineno = getattr(node, "end_lineno", None) or node.lineno
@@ -104,7 +123,15 @@ def analyze_python_source(text: str, rel_path: str = "") -> dict:
             "max_nesting": _max_nesting(node),
             "cyclomatic": _cyclomatic(node),
         })
-    return {"ok": True, "error": None, "functions": out}
+    lam_list = []
+    for qual, node in _iter_lambdas(tree):
+        end_lineno = getattr(node, "end_lineno", None) or node.lineno
+        lam_list.append({
+            "path": rel_path, "name": qual, "kind": "lambda", "lineno": int(node.lineno),
+            "body_lines": max(1, int(end_lineno) - int(node.lineno) + 1),
+            "max_nesting": _max_nesting(node), "cyclomatic": _cyclomatic(node),
+        })
+    return {"ok": True, "error": None, "functions": out, "lambdas_count": len(lam_list), "lambdas": lam_list}
 
 
 def _reasons_for(f: dict, th: dict) -> list[str]:
@@ -147,10 +174,13 @@ def scan_function_complexity(target: Path, code_rel_paths: Iterable[str]) -> dic
     read_errors: list[str] = []
     syntax_error_count = 0
     py_scanned = 0
+    oversize_count = 0
+    all_lambdas: list[dict] = []
     for rel in py_rels:
         p = target / rel
         try:
             if p.stat().st_size > _MAX_FILE_BYTES:
+                oversize_count += 1
                 read_errors.append(rel)
                 continue
             text = read_text(p, limit=_MAX_FILE_BYTES)
@@ -165,19 +195,29 @@ def scan_function_complexity(target: Path, code_rel_paths: Iterable[str]) -> dic
             continue
         py_scanned += 1
         all_funcs.extend(res["functions"])
+        all_lambdas.extend(res.get("lambdas") or [])
 
     long_c = sum(1 for f in all_funcs if f["body_lines"] > th["body_lines"])
     deep_c = sum(1 for f in all_funcs if f["max_nesting"] >= th["nesting_depth"])
     cyc_c = sum(1 for f in all_funcs if f["cyclomatic"] > th["cyclomatic"])
     flagged_c = sum(1 for f in all_funcs if _reasons_for(f, th))
+    lam_sorted = sorted(all_lambdas, key=lambda f: (-f["cyclomatic"], -f["body_lines"], f["path"], f["lineno"]))[:_TOP_LIST_LIMIT]
+    lambda_functions = [{**f, "reasons": _reasons_for(f, th)} for f in lam_sorted]
 
     return {
         "supported_language": "python",
         "python_files_listed": len(py_rels),
         "python_files_scanned": py_scanned,
+        "max_file_bytes": _MAX_FILE_BYTES,
+        "oversize_python_files_count": oversize_count,
         "non_python_code_files_not_covered": non_py_count,
         "unreadable_or_oversize_files": read_errors[:_TOP_LIST_LIMIT],
         "unreadable_or_oversize_count": len(read_errors),
+        "lambdas_total": len(all_lambdas),
+        "lambdas_listed": len(lambda_functions),
+        "lambdas_flagged_count": sum(1 for f in all_lambdas if _reasons_for(f, th)),
+        "lambda_functions": lambda_functions,
+        "lambda_policy": "lambda 按表达式单独测量指标并列入 lambda_functions（按圈复杂度与行数排序最多列前 20 个，总数见 lambdas_total）；不并入 functions_total 也不并入外层函数",
         "syntax_error_count": syntax_error_count,
         "syntax_error_files": syntax_errors,
         "functions_total": len(all_funcs),
@@ -190,6 +230,6 @@ def scan_function_complexity(target: Path, code_rel_paths: Iterable[str]) -> dic
         "long_functions": _top_items(all_funcs, th, "body_lines", lambda f: f["body_lines"] > th["body_lines"]),
         "deep_nesting_functions": _top_items(all_funcs, th, "max_nesting", lambda f: f["max_nesting"] >= th["nesting_depth"]),
         "high_cyclomatic_functions": _top_items(all_funcs, th, "cyclomatic", lambda f: f["cyclomatic"] > th["cyclomatic"]),
-        "metrics_definition": "body_lines=首语句至末行跨度；max_nesting=if/for/async for/while/try 最大嵌套（elif 同级、不跨嵌套定义）；cyclomatic=1+分支/循环/异常处理/三元/布尔额外分支/推导式过滤",
+        "metrics_definition": "body_lines=首语句至末行跨度；max_nesting=if/for/async for/while/try（含 TryStar/except*）最大嵌套（elif 同级、不跨嵌套定义/lambda）；cyclomatic=1+分支/循环/异常处理（含 except*）/三元/布尔额外分支/推导式过滤；>max_file_bytes 的 .py 不读取并记入 oversize/unreadable 计数；lambda 单独测量并列入 lambda_functions",
         "note": "仅作函数级臃肿/复杂度确定性线索（Python 非测试源码），不直接扣分、不改门禁；非 Python 代码未覆盖须如实说明；命中须回代码核实，不为清零指标做无关重构",
     }

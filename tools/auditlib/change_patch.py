@@ -31,45 +31,50 @@ def validate_diff_paths(parsed: dict) -> list[str]:
 
 
 def _match_hunk_at(lines: list[str], start: int, hunk_lines: list, fuzz_max: int):
-    """返回 (context_mismatches, positions)；positions 为 [(tag, orig_idx_or_None, text)]。删除行 '-' 永不模糊放行。"""
+    """返回 (context_mismatches, positions)；positions 为 [(tag, orig_idx_or_None, text, hunk_li)]。删除行 '-' 永不模糊放行。"""
     idx = start
     mm = 0
     positions = []
-    for tag, t in hunk_lines:
+    for li, (tag, t) in enumerate(hunk_lines):
         if tag == "+":
-            positions.append((tag, None, t))
+            positions.append((tag, None, t, li))
             continue
         if idx >= len(lines):
             return None
         if lines[idx] == t:
-            positions.append((tag, idx, lines[idx]))
+            positions.append((tag, idx, lines[idx], li))
         else:
             if tag == "-" or fuzz_max <= 0:
                 return None
             mm += 1
             if mm > fuzz_max:
                 return None
-            positions.append((tag, idx, lines[idx]))  # 上下文模糊时保留原文件真实行，不制造伪上下文
+            positions.append((tag, idx, lines[idx], li))  # 上下文模糊时保留原文件真实行，不制造伪上下文
         idx += 1
     return mm, positions
 
 
 def _apply_hunks(orig_text: str, f: dict, path_label: str, allow_fuzz: bool = False) -> tuple[str, list[dict]]:
+    nl_char = "\r\n" if "\r\n" in orig_text else "\n"
     lines = orig_text.splitlines()
-    had_trailing_nl = orig_text.endswith("\n")
+    orig_nls = [True] * len(lines)
+    if lines and not orig_text.endswith(("\n", "\r")):
+        orig_nls[-1] = False
     new_lines: list[str] = []
+    new_nls: list[bool] = []
     cursor = 0
     fuzz_records: list[dict] = []
     for h in f["hunks"]:
         expected = max(0, h["old_start"] - 1)
         ctx_len = sum(1 for tag, _ in h["lines"] if tag in (" ", "-"))
+        nn_set = set(h.get("no_newline_at") or [])
         found = None
         matched_pos = None
         fuzz_mm = 0
 
         if ctx_len == 0:
             found = min(expected, len(lines))
-            matched_pos = [(tag, None, t) for tag, t in h["lines"] if tag == "+"]
+            matched_pos = [(tag, None, t, li) for li, (tag, t) in enumerate(h["lines"]) if tag == "+"]
         else:
             # 1) 精确匹配：期望位置或 ±200 行内偏移（原行为完全不变）
             strict_cands = []
@@ -101,12 +106,16 @@ def _apply_hunks(orig_text: str, f: dict, path_label: str, allow_fuzz: bool = Fa
             raise AuditError(f"补丁 hunk 顺序重叠，拒绝应用: {path_label}")
 
         new_lines.extend(lines[cursor:found])
+        new_nls.extend(orig_nls[cursor:found])
         cursor = found
-        for tag, orig_idx, t in matched_pos:
+        for tag, orig_idx, t, li in matched_pos:
             if tag == "+":
                 new_lines.append(t)
+                new_nls.append(li not in nn_set)
             elif tag == " ":
                 new_lines.append(lines[orig_idx])
+                orig_nl = orig_nls[orig_idx] if orig_idx < len(orig_nls) else True
+                new_nls.append(False if li in nn_set else orig_nl)
                 cursor = orig_idx + 1
             elif tag == "-":
                 cursor = orig_idx + 1
@@ -114,7 +123,10 @@ def _apply_hunks(orig_text: str, f: dict, path_label: str, allow_fuzz: bool = Fa
             fuzz_records.append({"path": path_label, "old_start": h["old_start"],
                                  "context_mismatches": fuzz_mm, "matched_offset": found - expected})
     new_lines.extend(lines[cursor:])
-    out = "\n".join(new_lines) + ("\n" if had_trailing_nl and new_lines else "")
+    new_nls.extend(orig_nls[cursor:])
+    if not new_lines:
+        return "", fuzz_records
+    out = nl_char.join(new_lines) + (nl_char if new_nls[-1] else "")
     return out, fuzz_records
 
 
@@ -130,6 +142,7 @@ def _reverse_parsed(parsed: dict) -> dict:
             rev_hunks.append({
                 "old_start": h["new_start"], "old_count": h["new_count"],
                 "new_start": h["old_start"], "new_count": h["old_count"], "lines": rev_lines,
+                "no_newline_at": [i for i in (h.get("no_newline_at") or []) if 0 <= i < len(rev_lines)],
             })
         was_new = bool(f.get("is_new"))
         was_deleted = bool(f.get("is_deleted"))
@@ -178,15 +191,24 @@ def apply_unified_diff_to_tree(root: Path, diff_text: str, reverse: bool = False
         if f.get("is_new"):
             if dst.exists():
                 raise AuditError(f"补丁声明新建文件，但副本中已存在: {rel}")
-            body = "\n".join(t for h in f["hunks"] for tag, t in h["lines"] if tag == "+")
+            body_lines: list[str] = []
+            body_nls: list[bool] = []
+            for h in f["hunks"]:
+                nn_set = set(h.get("no_newline_at") or [])
+                for li, (tag, t) in enumerate(h["lines"]):
+                    if tag == "+":
+                        body_lines.append(t)
+                        body_nls.append(li not in nn_set)
+            body = (("\n".join(body_lines) + ("\n" if body_nls[-1] else "")) if body_lines else "")
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text((body + "\n") if body else "", encoding="utf-8")
+            dst.write_bytes(body.encode("utf-8"))
             changed.append(rel)
             continue
 
         if not src.is_file():
             raise AuditError(f"补丁要修改/删除的文件在副本中不存在: {old_rel}")
-        orig_text = src.read_text(encoding="utf-8")
+        with open(src, "r", encoding="utf-8", newline="") as fh_in:
+            orig_text = fh_in.read()
 
         if f.get("is_deleted"):
             if f["hunks"]:
@@ -199,7 +221,7 @@ def apply_unified_diff_to_tree(root: Path, diff_text: str, reverse: bool = False
         patched, fr = _apply_hunks(orig_text, f, rel, allow_fuzz=allow_fuzz)
         fuzz_hunks.extend(fr)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(patched, encoding="utf-8")
+        dst.write_bytes(patched.encode("utf-8"))
         changed.append(rel)
 
     return {"applied_files": changed, "applied_count": len(changed), "binary_skipped": skipped_binary,

@@ -15,9 +15,8 @@ from .core import (
     resolve_target, sha256_file, sha256_text, slug_ok_or_raise, write_json,
 )
 from .scoring import normalize_weights
-from .boundary_eval import (
-    compute_boundary_coverage, normalize_boundary_labels, parse_boundary_spec, sample_from_file,
-)
+from .boundary_eval import compute_boundary_coverage, normalize_boundary_labels, parse_boundary_spec, sample_from_file
+from .freeze_integrity import compute_frozen_hash, compute_samples_hash, verify_freeze_inputs
 
 
 def _select_samples_payload(base: Path, count: int, seed: int, exts) -> dict:
@@ -132,7 +131,7 @@ def cmd_acceptance(args) -> int:
     # 仅在显式声明业务边界要求时纳入 frozen_core：未声明的旧调用 frozen_hash 完全不变（向后兼容）
     if boundary_reqs:
         frozen_core["boundary_requirements"] = boundary_reqs
-    fhash = _canonical_hash(frozen_core)
+    fhash = compute_frozen_hash(frozen_core)
     acc_path = adir / "acceptance.json"
     prev = load_json(acc_path) if acc_path.exists() else None
     note = (args.note or "").strip()
@@ -207,7 +206,7 @@ def cmd_evalset(args) -> int:
     boundary_labels = sorted({b for s in samples for b in s["boundaries"]})
     obj = {"name": args.name, "slug": slug, "created_at": now_iso(), "dir": str(base), "seed": args.seed, "ext": args.ext or "",
            "count": len(samples), "samples": samples, "boundary_labels": boundary_labels,
-           "samples_hash": _canonical_hash([[s["rel"], s["sha256"]] for s in samples])}
+           "samples_hash": compute_samples_hash(samples, version=2), "samples_hash_version": 2}
     write_json(path, obj)
     missing_reqs = []
     acc_p = adir / "acceptance.json"
@@ -331,6 +330,7 @@ def cmd_evaluate(args) -> int:
         raise AuditError("尚未冻结验收标准，请先运行 auditkit acceptance --slug " + slug)
     acceptance = load_json(acc_path)
     evalset = load_json(adir / "evalsets" / (args.evalset + ".json"))
+    verify_freeze_inputs(acceptance, evalset, args.evalset)
     doc = load_json(Path(args.results).resolve())
     agg_doc = _aggregate_evaluation(acceptance, evalset, doc)
     agg = agg_doc["criteria"]

@@ -98,7 +98,14 @@ def _deepchecks_payload(target: Path, slug: str, home: Path | None = None, adir:
         "oversized_count": sum(1 for v in lines.values() if v > 400), "god_count": sum(1 for v in lines.values() if v >= 800),
         "high_fanout_count": sum(1 for v in fan_out.values() if v >= 25),
         "oversized_modules": oversized, "god_modules": god, "high_fanout_modules": high_fanout, "top_fanin": top_fanin,
-        "function_complexity": scan_function_complexity(target, code_rels),
+        # v1.15.1：给 function_complexity 的路径不预过滤 600KB（原 code_rels 保持给依赖图/行数统计不变），
+        # 使超限 .py 进入 python_files_listed 与 oversize/unreadable 计数而非被静默漏掉
+        "function_complexity": scan_function_complexity(
+            target,
+            [f["rel"] for f in files
+             if Path(f["rel"]).suffix.lower() in CODE_EXTS and not is_test_path(f["rel"])
+             and (f["rel"].split("/", 1)[0].lower() if "/" in f["rel"] else "") not in excluded_tops],
+        ),
     }
 
     # ---- B. 子项目覆盖 ----

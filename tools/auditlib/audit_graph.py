@@ -229,6 +229,9 @@ def _overengineering_candidates(target: Path, file_meta: dict, texts: dict) -> l
     return cands[:40]
 
 
+_FC_EXCLUDED_TOPS = {d.lower() for d in OUTPUT_DIR_NAMES} | {"archive", "demo_raw", "runs", "docs", "audits"}
+
+
 def cmd_checks(args) -> int:
     target = resolve_target(args.target)
     json_checked = 0
@@ -277,10 +280,13 @@ def cmd_checks(args) -> int:
         "secret_findings": secret_findings,
         "test_files": test_files,
         "code_files": code_files,
+        # v1.15.1：不在此预过滤 600KB，交由 scan_function_complexity 内部安全跳过读取并记入超限未覆盖计数；
+        # 排除目录与 deepchecks 的 excluded_tops 保持一致
         "function_complexity": scan_function_complexity(
             target,
-            [rel for rel, meta in file_meta.items()
-             if Path(rel).suffix.lower() in CODE_EXTS and not is_test_path(rel) and meta["size"] <= 600_000],
+            [rel for rel in file_meta
+             if Path(rel).suffix.lower() in CODE_EXTS and not is_test_path(rel)
+             and (rel.split("/", 1)[0].lower() if "/" in rel else "") not in _FC_EXCLUDED_TOPS],
         ),
         "overengineering_candidate_count": len(candidates),
         "overengineering_candidate_kinds": by_kind,

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import difflib
+import hashlib
 import re
 import shutil
 import subprocess
@@ -20,6 +21,8 @@ def _clean_git_path(raw: str) -> str | None:
     s = raw.strip()
     if not s:
         return None
+    # 仅在制表符后紧跟 YYYY-MM-DD 时视为传统时间戳后缀剥离，避免截断文件名中真实的 tab
+    s = re.sub(r"\t\d{4}-\d{2}-\d{2}.*$", "", s)
     if s == "/dev/null":
         return None
     if s.startswith('"') and s.endswith('"'):
@@ -30,8 +33,8 @@ def _clean_git_path(raw: str) -> str | None:
             except Exception:
                 pass
         s = inner
-    # 去掉 git 时间戳后缀（传统 diff 的 --- file\tYYYY...）
-    s = s.split("\t", 1)[0].strip()
+    if s == "/dev/null":
+        return None
     if s.startswith("a/") or s.startswith("b/"):
         s = s[2:]
     return s or None
@@ -66,6 +69,7 @@ def _finalize_entry(cur: dict) -> dict:
         clean_hunks.append({
             "old_start": h["old_start"], "old_count": h["old_count"],
             "new_start": h["new_start"], "new_count": h["new_count"], "lines": hlines,
+            "no_newline_at": list(h.get("no_newline_at") or []),
         })
     return {
         "path": main_path, "old_path": old_p, "new_path": new_p,
@@ -151,6 +155,11 @@ def parse_unified_diff(text: str) -> dict:
             elif line == "" and not cur_hunk["lines"]:
                 continue
             elif line.startswith("\\"):
+                if cur_hunk["lines"]:
+                    nn = cur_hunk.setdefault("no_newline_at", [])
+                    li = len(cur_hunk["lines"]) - 1
+                    if li not in nn:
+                        nn.append(li)
                 continue
             else:
                 cur_hunk = None
@@ -163,6 +172,15 @@ def parse_unified_diff(text: str) -> dict:
     total_added = sum(f["added"] for f in files)
     total_removed = sum(f["removed"] for f in files)
     return {"files": files, "files_count": len(files), "lines_added": total_added, "lines_removed": total_removed}
+
+
+def _git_path_token(p: str) -> str:
+    """按 git C 风格对含制表符/引号/反斜杠/换行的路径加引号转义，普通路径原样返回。"""
+    if any(ch in p for ch in ("\t", '"', "\\", "\n", "\r")):
+        esc = (p.replace("\\", "\\\\").replace('"', '\\"')
+               .replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r"))
+        return '"' + esc + '"'
+    return p
 
 
 def _untracked_diffs(target: Path, limit: int = 50, max_bytes: int = 500_000,
@@ -190,9 +208,19 @@ def _untracked_diffs(target: Path, limit: int = 50, max_bytes: int = 500_000,
             text = raw.decode("utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        udiff = "\n".join(difflib.unified_diff([], text.splitlines(), fromfile="/dev/null", tofile=f"b/{rel}", n=3, lineterm=""))
-        header = f"diff --git a/{rel} b/{rel}\nnew file mode 100644\n"
-        chunks.append(header + udiff + "\n")
+        a_tok, b_tok = _git_path_token(f"a/{rel}"), _git_path_token(f"b/{rel}")
+        blob_id = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()[:7]
+        head_lines = [f"diff --git {a_tok} {b_tok}", "new file mode 100644", f"index 0000000..{blob_id}"]
+        if text:
+            udiff = list(difflib.unified_diff([], text.splitlines(), fromfile="/dev/null", tofile=b_tok, n=3, lineterm=""))
+            if not text.endswith("\n"):
+                plus_idx = [i for i in range(2, len(udiff)) if udiff[i].startswith("+")]
+                if plus_idx:
+                    udiff.insert(plus_idx[-1] + 1, "\\ No newline at end of file")
+            chunks.append("\n".join(head_lines + udiff) + "\n")
+        else:
+            # git 原生空文件补丁（index 0000000..e69de29）：git apply 与内部应用器均创建 0 字节文件
+            chunks.append("\n".join(head_lines) + "\n")
         included.append(rel)
     return "".join(chunks), included
 
@@ -224,7 +252,20 @@ def collect_git_diff(target: Path, staged: bool = False, base: str | None = None
         diff_out = p.stdout or ""
         # v1.15（F-002）：显式 --base 也必须带上本地未跟踪新文件（git diff 不含 untracked）；
         # 排除已在 git diff 出现的路径，防止 tracked→rm --cached 等场景重复计入同一文件。
-        seen = {m.group(1) for m in re.finditer(r"^diff --git a/(.+?) b/.+$", diff_out, re.M)}
+        # v1.15.1：用 git --name-only -z 取精确路径，避免 core.quotepath 八进制转义（"a/\344..."）
+        # 或路径含空格 / " b/" 时正则失配导致同名文件重复计入。
+        np = subprocess.run(
+            ["git", "-C", str(target), "-c", "core.quotepath=false", "diff", "--name-only", "-z",
+             "--no-color", "--no-ext-diff", base, "--"],
+            capture_output=True, timeout=30,
+        )
+        if np.returncode == 0:
+            seen = {x for x in (np.stdout or b"").decode("utf-8", errors="replace").split("\x00") if x}
+        else:
+            seen = {
+                p for f in parse_unified_diff(diff_out)["files"]
+                for p in (f.get("old_path"), f.get("path")) if p
+            }
         ut_diff, ut_names = _untracked_diffs(target, exclude=seen)
         meta["untracked_files"] = ut_names
         return diff_out + ut_diff, meta

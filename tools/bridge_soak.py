@@ -184,7 +184,7 @@ def run_soak(rounds: int = 12, concurrency: int = 6) -> dict:
 
             tasks = []
             def do_precheck_subproc(k, tgt):
-                p = subprocess.run([sys.executable, str(ROOT / "tools" / "ai_bridge.py"), "precheck"],
+                p = subprocess.run([sys.executable, str(ROOT / "tools" / "ai_bridge.py"), "--home", str(home), "precheck"],
                                    cwd=str(tgt), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
                 if p.returncode != 0:
                     return (k, None, f"rc={p.returncode}: {p.stderr[:200]}")
