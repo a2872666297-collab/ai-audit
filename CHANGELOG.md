@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 未发布 — OCR 信号首轮实测与适配器状态修复
+
+- **首轮配对盲测已落盘**：新增 [`bench/ocr-signal-pilot/`](bench/ocr-signal-pilot/README.md)，用 `bench/real-world` 的 12 个真实开源改动（6 好 / 6 坏）比较“普通一次性审查”与“OpenCodeReview v1.15.1 **委派模式**”（真实 `ocr delegate preview/rule` JSON + 官方 delegate skill + 宿主模型只读审查），两臂同一模型、每案例一次；评论由独立上下文的另一个模型盲评（必须给出 commit 处代码证据），好坏标签来自确定性沙盒基准。本次样本结果：坏改动抓出 6/6 对 5/6，好改动上的评论 0 条对 6 条（6 条全部被判为非本次改动引入的缺陷）。报告同时写明限制：**不是原生模式**、两臂信息量不对等、样本小且只跑一次、裁决是 LLM 非人工金标准、**Token/耗时未采集**（因此没有任何成本结论）、OCR 默认不审测试与纯文档改动。`tests/test_ocr_signal_pilot.py` 会复算汇总、核对每条评论恰好裁决一次、确认未把未采集的成本写成结论，并检查产物不含本机绝对路径。
+- **修复外部线索导入对 OCR v1.15 状态字段的误判**（实测中发现）：v1.15 成功时写 `status=complete` / `manifest.terminal_state=complete`，旧逻辑只认 `success`，导致“跑完且零评论”永远不会被识别为 `empty_success_comments`；失败的 OCR 运行输出 `comments: null`，旧逻辑报成含糊的“不是可识别 JSON”。现在 `run_completed` 同时看 `status`（`success`/`complete`）与 `terminal_state`（排除 `failed`/`partial`/`skipped`），`comments` 为 null 时明确报出运行状态并拒绝导入。回归测试见 `tests/test_competitor_adoption.py::ExternalReviewImportTests::test_v115_terminal_state_shapes_are_read_correctly`，并用真实 v1.15.1 输出文件核对过。
+- 文档：`docs/竞品吸收-首版.md` 新增“首轮实测”一节（含“不能说什么”），`docs/命令参考.md` 补上运行状态判定规则。
+
 ## v1.13.0 — 2026-12-24
 
 本轮开始吸收竞品强项，但只把经核实的部分接到**可选线索**层，不把它们变成主裁决、不增加评分项。

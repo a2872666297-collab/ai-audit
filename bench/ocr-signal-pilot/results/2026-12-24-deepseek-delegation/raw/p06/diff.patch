@@ -1,0 +1,42 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index cf6f5fc..9cf05a9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3270,12 +3270,8 @@ class Option(Parameter):
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+         result = super().get_error_hint(ctx)
+-        if self.show_envvar and self.envvar:
+-            envvars = [self.envvar] if isinstance(self.envvar, str) else self.envvar
+-            # An environment variable is allowed to feature a space or a comma on all
+-            # platforms, hence the quotes around each.
+-            var_str = ", ".join(f"'{var}'" for var in envvars)
+-            result += f" (env var: {var_str})"
++        if self.show_envvar and self.envvar is not None:
++            result += f" (env var: '{self.envvar}')"
+         return result
+ 
+     def _parse_decls(
+@@ -3443,14 +3439,15 @@ class Option(Parameter):
+         if self.show_envvar:
+             envvar = self.envvar
+ 
+-            if not envvar and (
+-                self.allow_from_autoenv
+-                and ctx.auto_envvar_prefix is not None
+-                and self.name
+-            ):
+-                envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
++            if envvar is None:
++                if (
++                    self.allow_from_autoenv
++                    and ctx.auto_envvar_prefix is not None
++                    and self.name
++                ):
++                    envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
+ 
+-            if envvar:
++            if envvar is not None:
+                 if isinstance(envvar, str):
+                     extra["envvars"] = (envvar,)
+                 else:

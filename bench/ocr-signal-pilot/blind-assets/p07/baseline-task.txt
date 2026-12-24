@@ -1,0 +1,83 @@
+You are a careful senior software engineer reviewing a proposed change.
+
+Stated intent supplied by the author: Review the change to flag default rendering in flag.go.
+Do not assume that statement is correct: judge the actual diff.
+
+Review only the unified diff below. This is a single-pass review: do not use tools, open repository files, or consult external sources. Report concrete defects introduced or exposed by this change: correctness bugs, security issues, data loss, error-handling failures, API/contract breaks, or important missing tests. Report only actionable issues you are confident enough to defend; avoid pure style preferences. If no defensible issue exists, report none.
+
+Return exactly one JSON object with this shape (and no Markdown fence):
+{"comments":[{"path":"repo/relative/path","start_line":1,"end_line":1,"severity":"critical|high|medium|low","category":"bug|security|performance|maintainability|test|style|documentation|other","content":"what is wrong and the concrete consequence"}]}
+
+UNIFIED DIFF:
+diff --git a/flag.go b/flag.go
+index 2157d41..9576f3f 100644
+--- a/flag.go
++++ b/flag.go
+@@ -627,7 +627,10 @@ func (f *Flag) defaultIsZeroValue() bool {
+ 		return f.DefValue == ""
+ 	case *ipValue, *ipMaskValue, *ipNetValue:
+ 		return f.DefValue == "<nil>"
+-	case *intSliceValue, *stringSliceValue, *stringArrayValue:
++	case *boolSliceValue, *durationSliceValue, *float32SliceValue, *float64SliceValue,
++		*intSliceValue, *int32SliceValue, *int64SliceValue, *uintSliceValue,
++		*ipSliceValue, *ipNetSliceValue, *stringSliceValue, *stringArrayValue,
++		*stringToStringValue, *stringToIntValue, *stringToInt64Value:
+ 		return f.DefValue == "[]"
+ 	default:
+ 		switch f.DefValue {
+diff --git a/flag_test.go b/flag_test.go
+index 8f2fe8a..ee97043 100644
+--- a/flag_test.go
++++ b/flag_test.go
+@@ -1651,6 +1651,50 @@ func TestPrintDefaultsCustomIsBoolFlagOmitsDefault(t *testing.T) {
+ 	}
+ }
+ 
++func TestPrintDefaultsOmitsEmptySliceAndMapDefaults(t *testing.T) {
++	fs := NewFlagSet("print defaults empty collections", ContinueOnError)
++	var buf bytes.Buffer
++	fs.SetOutput(&buf)
++
++	fs.BoolSlice("bools", []bool{}, "bool slice with zero default")
++	fs.DurationSlice("durations", []time.Duration{}, "duration slice with zero default")
++	fs.Float32Slice("float32s", []float32{}, "float32 slice with zero default")
++	fs.Float64Slice("float64s", []float64{}, "float64 slice with zero default")
++	fs.Int32Slice("int32s", []int32{}, "int32 slice with zero default")
++	fs.Int64Slice("int64s", []int64{}, "int64 slice with zero default")
++	fs.IPNetSlice("ipnets", []net.IPNet{}, "IP network slice with zero default")
++	fs.IPSlice("ips", []net.IP{}, "IP slice with zero default")
++	fs.StringToInt("s2i", map[string]int{}, "string to int map with zero default")
++	fs.StringToInt64("s2i64", map[string]int64{}, "string to int64 map with zero default")
++	fs.StringToString("s2s", map[string]string{}, "string to string map with zero default")
++	fs.UintSlice("uints", []uint{}, "uint slice with zero default")
++
++	// Non-empty defaults must still be printed.
++	fs.StringToString("s2s-set", map[string]string{"a": "b"}, "string to string map with a default")
++	fs.UintSlice("uints-set", []uint{1, 2}, "uint slice with a default")
++
++	fs.PrintDefaults()
++	got := buf.String()
++	want := `      --bools bools               bool slice with zero default
++      --durations durationSlice   duration slice with zero default
++      --float32s float32Slice     float32 slice with zero default
++      --float64s float64Slice     float64 slice with zero default
++      --int32s int32Slice         int32 slice with zero default
++      --int64s int64Slice         int64 slice with zero default
++      --ipnets ipNetSlice         IP network slice with zero default
++      --ips ipSlice               IP slice with zero default
++      --s2i stringToInt           string to int map with zero default
++      --s2i64 stringToInt64       string to int64 map with zero default
++      --s2s stringToString        string to string map with zero default
++      --s2s-set stringToString    string to string map with a default (default [a=b])
++      --uints uints               uint slice with zero default
++      --uints-set uints           uint slice with a default (default [1,2])
++`
++	if got != want {
++		t.Errorf("\n--- Got:\n%s--- Wanted:\n%s\n", got, want)
++	}
++}
++
+ func TestVisitAllFlagOrder(t *testing.T) {
+ 	fs := NewFlagSet("TestVisitAllFlagOrder", ContinueOnError)
+ 	fs.SortFlags = false
+

@@ -1,0 +1,24 @@
+[
+  {
+    "id": 1,
+    "arm": "baseline",
+    "original_path": "tests/test_misc.py",
+    "original_lines": [
+      138,
+      148
+    ],
+    "severity": "low",
+    "category": "test"
+  },
+  {
+    "id": 2,
+    "arm": "baseline",
+    "original_path": "src/tomli/_parser.py",
+    "original_lines": [
+      484,
+      488
+    ],
+    "severity": "medium",
+    "category": "performance"
+  }
+]

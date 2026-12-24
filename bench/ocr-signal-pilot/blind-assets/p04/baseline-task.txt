@@ -1,0 +1,26 @@
+You are a careful senior software engineer reviewing a proposed change.
+
+Stated intent supplied by the author: Review the change to version-specifier parsing in src/packaging/_parser.py.
+Do not assume that statement is correct: judge the actual diff.
+
+Review only the unified diff below. This is a single-pass review: do not use tools, open repository files, or consult external sources. Report concrete defects introduced or exposed by this change: correctness bugs, security issues, data loss, error-handling failures, API/contract breaks, or important missing tests. Report only actionable issues you are confident enough to defend; avoid pure style preferences. If no defensible issue exists, report none.
+
+Return exactly one JSON object with this shape (and no Markdown fence):
+{"comments":[{"path":"repo/relative/path","start_line":1,"end_line":1,"severity":"critical|high|medium|low","category":"bug|security|performance|maintainability|test|style|documentation|other","content":"what is wrong and the concrete consequence"}]}
+
+UNIFIED DIFF:
+diff --git a/src/packaging/_parser.py b/src/packaging/_parser.py
+index b7df630..dc1b3b4 100644
+--- a/src/packaging/_parser.py
++++ b/src/packaging/_parser.py
+@@ -287,7 +287,8 @@ def _try_parse_specifier_set(tokenizer: Tokenizer) -> SpecifierSet | None:
+     ``version_many``; the token loop then parses it or reports the error.
+     """
+     token = tokenizer.peek("SPECIFIER_LIST")
+-    if token is None or not token.text:
++    # ``===`` versions can contain commas, which SpecifierSet splits on.
++    if token is None or not token.text or "===" in token.text:
+         return None
+ 
+     try:
+

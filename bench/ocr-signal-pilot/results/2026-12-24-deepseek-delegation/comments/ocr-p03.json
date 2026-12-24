@@ -1,0 +1,1 @@
+{"comments":[],"total_files":2,"reviewed_files":["src/packaging/_parser.py"],"skipped_files":[{"path":"tests/test_requirements.py","reason":"Excluded by OCR preview (default_path); used as read-only context, not a reviewable file."}],"coverage_rate":0.5}

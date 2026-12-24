@@ -1,0 +1,28 @@
+You are a careful senior software engineer reviewing a proposed change.
+
+Stated intent supplied by the author: Review the change to proxy header handling in lib/dispatcher/proxy-agent.js.
+Do not assume that statement is correct: judge the actual diff.
+
+Review only the unified diff below. This is a single-pass review: do not use tools, open repository files, or consult external sources. Report concrete defects introduced or exposed by this change: correctness bugs, security issues, data loss, error-handling failures, API/contract breaks, or important missing tests. Report only actionable issues you are confident enough to defend; avoid pure style preferences. If no defensible issue exists, report none.
+
+Return exactly one JSON object with this shape (and no Markdown fence):
+{"comments":[{"path":"repo/relative/path","start_line":1,"end_line":1,"severity":"critical|high|medium|low","category":"bug|security|performance|maintainability|test|style|documentation|other","content":"what is wrong and the concrete consequence"}]}
+
+UNIFIED DIFF:
+diff --git a/lib/dispatcher/proxy-agent.js b/lib/dispatcher/proxy-agent.js
+index 2926191..56eb771 100644
+--- a/lib/dispatcher/proxy-agent.js
++++ b/lib/dispatcher/proxy-agent.js
+@@ -129,10 +129,7 @@ class ProxyAgent extends DispatcherBase {
+     this[kProxy] = { uri: href, protocol }
+     this[kRequestTls] = opts.requestTls
+     this[kProxyTls] = opts.proxyTls
+-    // Copy the caller's headers: proxy-authorization is added below, and it
+-    // must not leak into an object the caller shares with other agents (such
+-    // as the HTTP and HTTPS proxies of an EnvHttpProxyAgent) or requests.
+-    this[kProxyHeaders] = { ...opts.headers }
++    this[kProxyHeaders] = opts.headers || {}
+     this[kTunnelProxy] = proxyTunnel
+ 
+     if (opts.auth && opts.token) {
+

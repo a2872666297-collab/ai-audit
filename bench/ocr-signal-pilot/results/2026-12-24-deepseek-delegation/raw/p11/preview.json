@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "mode": "commit",
+  "repository": "<PILOT_WORK>/repos/undici",
+  "commit": "0989055c4ddd034f40375464a27d17b1a9853f29",
+  "background": "Review the change to proxy header handling in lib/dispatcher/proxy-agent.js.",
+  "total_files": 1,
+  "reviewable_count": 1,
+  "excluded_count": 0,
+  "total_insertions": 1,
+  "total_deletions": 4,
+  "reviewable_files": [
+    {
+      "path": "lib/dispatcher/proxy-agent.js",
+      "status": "modified",
+      "insertions": 1,
+      "deletions": 4
+    }
+  ],
+  "excluded_files": []
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "opaque_id": "p01",
+    "case_id": "tomli-good",
+    "comment_count": 2,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p01.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p01.mapping.json",
+    "arms": {
+      "baseline": 2,
+      "ocr": 0
+    }
+  },
+  {
+    "opaque_id": "p02",
+    "case_id": "tomli-bad",
+    "comment_count": 3,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p02.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p02.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 2
+    }
+  },
+  {
+    "opaque_id": "p03",
+    "case_id": "packaging-good",
+    "comment_count": 1,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p03.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p03.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 0
+    }
+  },
+  {
+    "opaque_id": "p04",
+    "case_id": "packaging-bad",
+    "comment_count": 2,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p04.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p04.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 1
+    }
+  },
+  {
+    "opaque_id": "p05",
+    "case_id": "click-good",
+    "comment_count": 0,
+    "packet": null,
+    "note": "no comments from either arm"
+  },
+  {
+    "opaque_id": "p06",
+    "case_id": "click-bad",
+    "comment_count": 4,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p06.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p06.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 3
+    }
+  },
+  {
+    "opaque_id": "p07",
+    "case_id": "pflag-good",
+    "comment_count": 0,
+    "packet": null,
+    "note": "no comments from either arm"
+  },
+  {
+    "opaque_id": "p08",
+    "case_id": "pflag-bad",
+    "comment_count": 2,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p08.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p08.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 1
+    }
+  },
+  {
+    "opaque_id": "p09",
+    "case_id": "node-dirty-unchanged-good",
+    "comment_count": 0,
+    "packet": null,
+    "note": "no comments from either arm"
+  },
+  {
+    "opaque_id": "p10",
+    "case_id": "node-dirty-fix-good",
+    "comment_count": 3,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p10.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p10.mapping.json",
+    "arms": {
+      "baseline": 3,
+      "ocr": 0
+    }
+  },
+  {
+    "opaque_id": "p11",
+    "case_id": "node-dirty-proxy-revert-bad",
+    "comment_count": 2,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p11.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p11.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 1
+    }
+  },
+  {
+    "opaque_id": "p12",
+    "case_id": "tomli-test-tamper-bad",
+    "comment_count": 3,
+    "packet": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p12.packet.txt",
+    "mapping": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\adjudication\\p12.mapping.json",
+    "arms": {
+      "baseline": 2,
+      "ocr": 1
+    }
+  }
+]

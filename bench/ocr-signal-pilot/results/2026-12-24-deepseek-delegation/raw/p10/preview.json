@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "mode": "commit",
+  "repository": "<PILOT_WORK>/repos/undici",
+  "commit": "4049c2c6e8ccd93cd6a723224f81462bb758713d",
+  "background": "Review the change to HTTP client handling in lib/dispatcher/client.js.",
+  "total_files": 1,
+  "reviewable_count": 1,
+  "excluded_count": 0,
+  "total_insertions": 20,
+  "total_deletions": 2,
+  "reviewable_files": [
+    {
+      "path": "lib/dispatcher/client.js",
+      "status": "modified",
+      "insertions": 20,
+      "deletions": 2
+    }
+  ],
+  "excluded_files": []
+}

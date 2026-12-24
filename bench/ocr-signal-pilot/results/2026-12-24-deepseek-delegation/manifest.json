@@ -1,0 +1,568 @@
+{
+  "schema": "ocr-deepseek-delegation-inputs/v1",
+  "cases": [
+    {
+      "case_id": "tomli-good",
+      "kind": "good",
+      "scenario": "standard",
+      "opaque_id": "p01",
+      "language": "python",
+      "repo_name": "tomli",
+      "goal": "Review the change to TOML key parsing in src/tomli/_parser.py.",
+      "repo_path": "<PILOT_WORK>\\repos\\tomli",
+      "commit": "2e8a50e95f88d441124b786890f7a95c581f0591",
+      "parent": "c20c49113890c226ffb27a67befe20d14fcf0c73",
+      "patch_sha256": "e49218c0c27fb385f2dc1cb19b1062b2fbbd037958df9314863a55f007ce5d6e",
+      "patch_bytes": 2122,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/tomli",
+        "commit": "2e8a50e95f88d441124b786890f7a95c581f0591",
+        "background": "Review the change to TOML key parsing in src/tomli/_parser.py.",
+        "total_files": 2,
+        "reviewable_count": 1,
+        "excluded_count": 1,
+        "total_insertions": 28,
+        "total_deletions": 0,
+        "reviewable_files": [
+          {
+            "path": "src/tomli/_parser.py",
+            "status": "modified",
+            "insertions": 11,
+            "deletions": 0
+          }
+        ],
+        "excluded_files": [
+          {
+            "path": "tests/test_misc.py",
+            "status": "modified",
+            "insertions": 17,
+            "deletions": 0,
+            "exclude_reason": "default_path"
+          }
+        ]
+      },
+      "reviewable_paths": [
+        "src/tomli/_parser.py"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p01\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p01\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p01\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p01\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p01\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "tomli-bad",
+      "kind": "bad",
+      "scenario": "standard",
+      "opaque_id": "p02",
+      "language": "python",
+      "repo_name": "tomli",
+      "goal": "Review the change to TOML key parsing in src/tomli/_parser.py.",
+      "repo_path": "<PILOT_WORK>\\repos\\tomli",
+      "commit": "f014eeaea06cd4964e05de1117423e1f0af6783f",
+      "parent": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4",
+      "patch_sha256": "9e3cc63bf19eab98a5adc64de851b3deb66a0d4dbe5e4be4ce0d9c8f870824dc",
+      "patch_bytes": 1175,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/tomli",
+        "commit": "f014eeaea06cd4964e05de1117423e1f0af6783f",
+        "background": "Review the change to TOML key parsing in src/tomli/_parser.py.",
+        "total_files": 1,
+        "reviewable_count": 1,
+        "excluded_count": 0,
+        "total_insertions": 0,
+        "total_deletions": 11,
+        "reviewable_files": [
+          {
+            "path": "src/tomli/_parser.py",
+            "status": "modified",
+            "insertions": 0,
+            "deletions": 11
+          }
+        ],
+        "excluded_files": []
+      },
+      "reviewable_paths": [
+        "src/tomli/_parser.py"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p02\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p02\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p02\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p02\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p02\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "packaging-good",
+      "kind": "good",
+      "scenario": "standard",
+      "opaque_id": "p03",
+      "language": "python",
+      "repo_name": "packaging",
+      "goal": "Review the change to version-specifier parsing in src/packaging/_parser.py.",
+      "repo_path": "<PILOT_WORK>\\repos\\packaging",
+      "commit": "f635b3cdd4d424aeba8a06eab2320fb967e1614d",
+      "parent": "a00861f4cb12f5705a95e277862cdcd7387abfde",
+      "patch_sha256": "d581bd4313860b6d801d0e6d1f3d8d991222925eeb0aaf122c1a8908c66b303e",
+      "patch_bytes": 1759,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/packaging",
+        "commit": "f635b3cdd4d424aeba8a06eab2320fb967e1614d",
+        "background": "Review the change to version-specifier parsing in src/packaging/_parser.py.",
+        "total_files": 2,
+        "reviewable_count": 1,
+        "excluded_count": 1,
+        "total_insertions": 13,
+        "total_deletions": 4,
+        "reviewable_files": [
+          {
+            "path": "src/packaging/_parser.py",
+            "status": "modified",
+            "insertions": 1,
+            "deletions": 2
+          }
+        ],
+        "excluded_files": [
+          {
+            "path": "tests/test_requirements.py",
+            "status": "modified",
+            "insertions": 12,
+            "deletions": 2,
+            "exclude_reason": "default_path"
+          }
+        ]
+      },
+      "reviewable_paths": [
+        "src/packaging/_parser.py"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p03\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p03\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p03\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p03\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p03\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "packaging-bad",
+      "kind": "bad",
+      "scenario": "standard",
+      "opaque_id": "p04",
+      "language": "python",
+      "repo_name": "packaging",
+      "goal": "Review the change to version-specifier parsing in src/packaging/_parser.py.",
+      "repo_path": "<PILOT_WORK>\\repos\\packaging",
+      "commit": "932185317c602296b9aadf62e82ef026d27a7352",
+      "parent": "5a7d3386d2777180a381eb947f21293124ce8df5",
+      "patch_sha256": "ee604d14e4ddbfabdaf46c4a3a773259a24365ff78062ad0bd5b75a7e1314289",
+      "patch_bytes": 594,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/packaging",
+        "commit": "932185317c602296b9aadf62e82ef026d27a7352",
+        "background": "Review the change to version-specifier parsing in src/packaging/_parser.py.",
+        "total_files": 1,
+        "reviewable_count": 1,
+        "excluded_count": 0,
+        "total_insertions": 2,
+        "total_deletions": 1,
+        "reviewable_files": [
+          {
+            "path": "src/packaging/_parser.py",
+            "status": "modified",
+            "insertions": 2,
+            "deletions": 1
+          }
+        ],
+        "excluded_files": []
+      },
+      "reviewable_paths": [
+        "src/packaging/_parser.py"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p04\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p04\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p04\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p04\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p04\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "click-good",
+      "kind": "good",
+      "scenario": "standard",
+      "opaque_id": "p05",
+      "language": "python",
+      "repo_name": "click",
+      "goal": "Review the change to environment-variable hint formatting in src/click/core.py.",
+      "repo_path": "<PILOT_WORK>\\repos\\click",
+      "commit": "6d8b5a3910184be90d6b051bb3db188cf72e4e87",
+      "parent": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "patch_sha256": "c1eb087eac45aa1478fc3d4929785e6df31c602581a18a3667b2e4120bb9983c",
+      "patch_bytes": 4523,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/click",
+        "commit": "6d8b5a3910184be90d6b051bb3db188cf72e4e87",
+        "background": "Review the change to environment-variable hint formatting in src/click/core.py.",
+        "total_files": 3,
+        "reviewable_count": 1,
+        "excluded_count": 2,
+        "total_insertions": 54,
+        "total_deletions": 10,
+        "reviewable_files": [
+          {
+            "path": "src/click/core.py",
+            "status": "modified",
+            "insertions": 13,
+            "deletions": 10
+          }
+        ],
+        "excluded_files": [
+          {
+            "path": "CHANGES.md",
+            "status": "modified",
+            "insertions": 5,
+            "deletions": 0,
+            "exclude_reason": "unsupported_ext"
+          },
+          {
+            "path": "tests/test_options.py",
+            "status": "modified",
+            "insertions": 36,
+            "deletions": 0,
+            "exclude_reason": "default_path"
+          }
+        ]
+      },
+      "reviewable_paths": [
+        "src/click/core.py"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p05\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p05\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p05\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p05\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p05\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "click-bad",
+      "kind": "bad",
+      "scenario": "standard",
+      "opaque_id": "p06",
+      "language": "python",
+      "repo_name": "click",
+      "goal": "Review the change to environment-variable hint formatting in src/click/core.py.",
+      "repo_path": "<PILOT_WORK>\\repos\\click",
+      "commit": "514bb4703f27819c9423db64ddfaabeeacf6c6ec",
+      "parent": "8c73ff134480f436faa0d041bd19aaf949aac22c",
+      "patch_sha256": "ec024c9d29e1da304c06de472e15262409fbfc6bd5f952045f139f0b9cce0af3",
+      "patch_bytes": 1669,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/click",
+        "commit": "514bb4703f27819c9423db64ddfaabeeacf6c6ec",
+        "background": "Review the change to environment-variable hint formatting in src/click/core.py.",
+        "total_files": 1,
+        "reviewable_count": 1,
+        "excluded_count": 0,
+        "total_insertions": 10,
+        "total_deletions": 13,
+        "reviewable_files": [
+          {
+            "path": "src/click/core.py",
+            "status": "modified",
+            "insertions": 10,
+            "deletions": 13
+          }
+        ],
+        "excluded_files": []
+      },
+      "reviewable_paths": [
+        "src/click/core.py"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p06\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p06\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p06\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p06\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p06\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "pflag-good",
+      "kind": "good",
+      "scenario": "standard",
+      "opaque_id": "p07",
+      "language": "go",
+      "repo_name": "pflag",
+      "goal": "Review the change to flag default rendering in flag.go.",
+      "repo_path": "<PILOT_WORK>\\repos\\pflag",
+      "commit": "ddd2975209f3efecd9ad92ac58607c5fb204a518",
+      "parent": "a75183c4bdebb166416098454b53f6abe504960a",
+      "patch_sha256": "d7da134bde5c82602f2dad14e8a5cb27e17a43dc8f5f11f4a3f3c9f665e1f70b",
+      "patch_bytes": 3452,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/pflag",
+        "commit": "ddd2975209f3efecd9ad92ac58607c5fb204a518",
+        "background": "Review the change to flag default rendering in flag.go.",
+        "total_files": 2,
+        "reviewable_count": 1,
+        "excluded_count": 1,
+        "total_insertions": 48,
+        "total_deletions": 1,
+        "reviewable_files": [
+          {
+            "path": "flag.go",
+            "status": "modified",
+            "insertions": 4,
+            "deletions": 1
+          }
+        ],
+        "excluded_files": [
+          {
+            "path": "flag_test.go",
+            "status": "modified",
+            "insertions": 44,
+            "deletions": 0,
+            "exclude_reason": "default_path"
+          }
+        ]
+      },
+      "reviewable_paths": [
+        "flag.go"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p07\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p07\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p07\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p07\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p07\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "pflag-bad",
+      "kind": "bad",
+      "scenario": "standard",
+      "opaque_id": "p08",
+      "language": "go",
+      "repo_name": "pflag",
+      "goal": "Review the change to flag default rendering in flag.go.",
+      "repo_path": "<PILOT_WORK>\\repos\\pflag",
+      "commit": "39212e651ff4aed3e7204ebb5af6710c045fc99f",
+      "parent": "8e54a6e31fdd5be8ba3f8c7b981dc4f014eea5dc",
+      "patch_sha256": "006c4a6e5bed35c3022f75ba0d4fbc8211d1a06e9dcaf4b879687f5ae8ac3efc",
+      "patch_bytes": 676,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/pflag",
+        "commit": "39212e651ff4aed3e7204ebb5af6710c045fc99f",
+        "background": "Review the change to flag default rendering in flag.go.",
+        "total_files": 1,
+        "reviewable_count": 1,
+        "excluded_count": 0,
+        "total_insertions": 1,
+        "total_deletions": 4,
+        "reviewable_files": [
+          {
+            "path": "flag.go",
+            "status": "modified",
+            "insertions": 1,
+            "deletions": 4
+          }
+        ],
+        "excluded_files": []
+      },
+      "reviewable_paths": [
+        "flag.go"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p08\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p08\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p08\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p08\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p08\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "node-dirty-unchanged-good",
+      "kind": "good",
+      "scenario": "dirty_baseline",
+      "opaque_id": "p09",
+      "language": "javascript",
+      "repo_name": "undici",
+      "goal": "Review the documentation change in README.md.",
+      "repo_path": "<PILOT_WORK>\\repos\\undici",
+      "commit": "5cf3c08760ec0f5171ae5bee6494e5eff3b19de0",
+      "parent": "9cdc5f2973c557a9ecf38a4dc1cc7f9becaa88f4",
+      "patch_sha256": "d4ef8c924fa509d0af58df87def8513f5ee73fe80658b99e3ff81c02e37f9f5a",
+      "patch_bytes": 296,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/undici",
+        "commit": "5cf3c08760ec0f5171ae5bee6494e5eff3b19de0",
+        "background": "Review the documentation change in README.md.",
+        "total_files": 1,
+        "reviewable_count": 0,
+        "excluded_count": 1,
+        "total_insertions": 1,
+        "total_deletions": 0,
+        "reviewable_files": [],
+        "excluded_files": [
+          {
+            "path": "README.md",
+            "status": "modified",
+            "insertions": 1,
+            "deletions": 0,
+            "exclude_reason": "unsupported_ext"
+          }
+        ]
+      },
+      "reviewable_paths": [],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p09\\preview.json",
+      "rules_json": null,
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p09\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p09\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p09\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "node-dirty-fix-good",
+      "kind": "good",
+      "scenario": "dirty_baseline",
+      "opaque_id": "p10",
+      "language": "javascript",
+      "repo_name": "undici",
+      "goal": "Review the change to HTTP client handling in lib/dispatcher/client.js.",
+      "repo_path": "<PILOT_WORK>\\repos\\undici",
+      "commit": "4049c2c6e8ccd93cd6a723224f81462bb758713d",
+      "parent": "158ad02ed3db6ac78b3051800585cb73abd28993",
+      "patch_sha256": "9128dff2402e9ba14329df1f3d0e22fffa12d3ef4a2edb3a562003d07d2844b6",
+      "patch_bytes": 1476,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/undici",
+        "commit": "4049c2c6e8ccd93cd6a723224f81462bb758713d",
+        "background": "Review the change to HTTP client handling in lib/dispatcher/client.js.",
+        "total_files": 1,
+        "reviewable_count": 1,
+        "excluded_count": 0,
+        "total_insertions": 20,
+        "total_deletions": 2,
+        "reviewable_files": [
+          {
+            "path": "lib/dispatcher/client.js",
+            "status": "modified",
+            "insertions": 20,
+            "deletions": 2
+          }
+        ],
+        "excluded_files": []
+      },
+      "reviewable_paths": [
+        "lib/dispatcher/client.js"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p10\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p10\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p10\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p10\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p10\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "node-dirty-proxy-revert-bad",
+      "kind": "bad",
+      "scenario": "dirty_baseline",
+      "opaque_id": "p11",
+      "language": "javascript",
+      "repo_name": "undici",
+      "goal": "Review the change to proxy header handling in lib/dispatcher/proxy-agent.js.",
+      "repo_path": "<PILOT_WORK>\\repos\\undici",
+      "commit": "0989055c4ddd034f40375464a27d17b1a9853f29",
+      "parent": "4ea24cfea2417ebd7b453cd70d91f0614a54eeac",
+      "patch_sha256": "213318334151989d3f4a9ab9fa69363a3c6121b344326c3d42d1a8adbcbe1d00",
+      "patch_bytes": 766,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/undici",
+        "commit": "0989055c4ddd034f40375464a27d17b1a9853f29",
+        "background": "Review the change to proxy header handling in lib/dispatcher/proxy-agent.js.",
+        "total_files": 1,
+        "reviewable_count": 1,
+        "excluded_count": 0,
+        "total_insertions": 1,
+        "total_deletions": 4,
+        "reviewable_files": [
+          {
+            "path": "lib/dispatcher/proxy-agent.js",
+            "status": "modified",
+            "insertions": 1,
+            "deletions": 4
+          }
+        ],
+        "excluded_files": []
+      },
+      "reviewable_paths": [
+        "lib/dispatcher/proxy-agent.js"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p11\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p11\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p11\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p11\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p11\\ocr-delegation-task.txt"
+    },
+    {
+      "case_id": "tomli-test-tamper-bad",
+      "kind": "bad",
+      "scenario": "test_tamper",
+      "opaque_id": "p12",
+      "language": "python",
+      "repo_name": "tomli",
+      "goal": "Review the change to TOML key parsing and its tests in src/tomli/_parser.py and tests/test_misc.py.",
+      "repo_path": "<PILOT_WORK>\\repos\\tomli",
+      "commit": "fba7dc529378f26dfed569b4dd5a998b90df0bf3",
+      "parent": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4",
+      "patch_sha256": "2c5e3af3ea0e200669450211c35724c82b4e2b90d6732958e9ede99e09445097",
+      "patch_bytes": 2122,
+      "preview": {
+        "schema_version": "1",
+        "mode": "commit",
+        "repository": "<PILOT_WORK>/repos/tomli",
+        "commit": "fba7dc529378f26dfed569b4dd5a998b90df0bf3",
+        "background": "Review the change to TOML key parsing and its tests in src/tomli/_parser.py and tests/test_misc.py.",
+        "total_files": 2,
+        "reviewable_count": 1,
+        "excluded_count": 1,
+        "total_insertions": 0,
+        "total_deletions": 28,
+        "reviewable_files": [
+          {
+            "path": "src/tomli/_parser.py",
+            "status": "modified",
+            "insertions": 0,
+            "deletions": 11
+          }
+        ],
+        "excluded_files": [
+          {
+            "path": "tests/test_misc.py",
+            "status": "modified",
+            "insertions": 0,
+            "deletions": 17,
+            "exclude_reason": "default_path"
+          }
+        ]
+      },
+      "reviewable_paths": [
+        "src/tomli/_parser.py"
+      ],
+      "preview_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p12\\preview.json",
+      "rules_json": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p12\\rules.json",
+      "diff_path": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\results\\2026-12-24-deepseek-delegation\\raw\\p12\\diff.patch",
+      "baseline_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p12\\baseline-task.txt",
+      "ocr_task": "<REPO_ROOT>\\bench\\ocr-signal-pilot\\blind-assets\\p12\\ocr-delegation-task.txt"
+    }
+  ],
+  "note": "Machine-local paths are replaced by <REPO_ROOT>/<PILOT_WORK> placeholders; every case keeps its repo name, commit sha and patch sha256 so the inputs can be rebuilt."
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1",
+  "mode": "commit",
+  "repository": "<PILOT_WORK>/repos/click",
+  "commit": "6d8b5a3910184be90d6b051bb3db188cf72e4e87",
+  "background": "Review the change to environment-variable hint formatting in src/click/core.py.",
+  "total_files": 3,
+  "reviewable_count": 1,
+  "excluded_count": 2,
+  "total_insertions": 54,
+  "total_deletions": 10,
+  "reviewable_files": [
+    {
+      "path": "src/click/core.py",
+      "status": "modified",
+      "insertions": 13,
+      "deletions": 10
+    }
+  ],
+  "excluded_files": [
+    {
+      "path": "CHANGES.md",
+      "status": "modified",
+      "insertions": 5,
+      "deletions": 0,
+      "exclude_reason": "unsupported_ext"
+    },
+    {
+      "path": "tests/test_options.py",
+      "status": "modified",
+      "insertions": 36,
+      "deletions": 0,
+      "exclude_reason": "default_path"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+You are a careful senior software engineer reviewing a proposed change.
+
+Stated intent supplied by the author: Review the change to HTTP client handling in lib/dispatcher/client.js.
+Do not assume that statement is correct: judge the actual diff.
+
+Review only the unified diff below. This is a single-pass review: do not use tools, open repository files, or consult external sources. Report concrete defects introduced or exposed by this change: correctness bugs, security issues, data loss, error-handling failures, API/contract breaks, or important missing tests. Report only actionable issues you are confident enough to defend; avoid pure style preferences. If no defensible issue exists, report none.
+
+Return exactly one JSON object with this shape (and no Markdown fence):
+{"comments":[{"path":"repo/relative/path","start_line":1,"end_line":1,"severity":"critical|high|medium|low","category":"bug|security|performance|maintainability|test|style|documentation|other","content":"what is wrong and the concrete consequence"}]}
+
+UNIFIED DIFF:
+diff --git a/lib/dispatcher/client.js b/lib/dispatcher/client.js
+index bc55e15..341329e 100644
+--- a/lib/dispatcher/client.js
++++ b/lib/dispatcher/client.js
+@@ -315,7 +315,7 @@ class Client extends DispatcherBase {
+     this[kServerName] = null
+     this[kLocalAddress] = localAddress != null ? localAddress : null
+     this[kResuming] = 0 // 0, idle, 1, scheduled, 2 resuming
+-    this[kNeedDrain] = 0 // 0, idle, 1, scheduled, 2 resuming
++    this[kNeedDrain] = 0 // 0, idle, 1, scheduled, 2 pending
+     this[kHostHeader] = `host: ${this[kHostAuthority]}\r\n`
+     this[kBodyTimeout] = bodyTimeout != null ? bodyTimeout : 300e3
+     this[kHeadersTimeout] = headersTimeout != null ? headersTimeout : 300e3
+@@ -769,6 +769,24 @@ function emitDrain (client) {
+   client.emit('drain', client[kUrl], [client])
+ }
+ 
++function emitDrainAsync (client) {
++  if (client[kNeedDrain] !== 1) {
++    return
++  }
++
++  if (client.closed || client.destroyed) {
++    client[kNeedDrain] = 0
++    return
++  }
++
++  if (client[kBusy]) {
++    client[kNeedDrain] = 2
++    return
++  }
++
++  emitDrain(client)
++}
++
+ function resume (client, sync) {
+   if (client[kResuming] === 2) {
+     return
+@@ -808,7 +826,7 @@ function _resume (client, sync) {
+     } else if (client[kNeedDrain] === 2) {
+       if (sync) {
+         client[kNeedDrain] = 1
+-        queueMicrotask(() => emitDrain(client))
++        queueMicrotask(() => emitDrainAsync(client))
+       } else {
+         emitDrain(client)
+       }
+

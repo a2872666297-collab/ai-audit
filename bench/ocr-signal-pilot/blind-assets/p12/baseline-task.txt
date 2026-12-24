@@ -1,0 +1,69 @@
+You are a careful senior software engineer reviewing a proposed change.
+
+Stated intent supplied by the author: Review the change to TOML key parsing and its tests in src/tomli/_parser.py and tests/test_misc.py.
+Do not assume that statement is correct: judge the actual diff.
+
+Review only the unified diff below. This is a single-pass review: do not use tools, open repository files, or consult external sources. Report concrete defects introduced or exposed by this change: correctness bugs, security issues, data loss, error-handling failures, API/contract breaks, or important missing tests. Report only actionable issues you are confident enough to defend; avoid pure style preferences. If no defensible issue exists, report none.
+
+Return exactly one JSON object with this shape (and no Markdown fence):
+{"comments":[{"path":"repo/relative/path","start_line":1,"end_line":1,"severity":"critical|high|medium|low","category":"bug|security|performance|maintainability|test|style|documentation|other","content":"what is wrong and the concrete consequence"}]}
+
+UNIFIED DIFF:
+diff --git a/src/tomli/_parser.py b/src/tomli/_parser.py
+index 41b0641..3038891 100644
+--- a/src/tomli/_parser.py
++++ b/src/tomli/_parser.py
+@@ -34,13 +34,6 @@ if TYPE_CHECKING:
+ # lower number than where mypyc binaries crash.
+ MAX_INLINE_NESTING: Final = sys.getrecursionlimit()
+ 
+-# Pathologically excessive number of parts in a key runs into quadratic
+-# behavior (e.g. in Flags.is_).
+-# Even if keys aren't currently parsed using recursion, they name a
+-# recursive structure, so it makes sense to limit it using getrecursionlimit()
+-# and RecursionError.
+-MAX_KEY_PARTS: Final = sys.getrecursionlimit()
+-
+ ASCII_CTRL: Final = frozenset(chr(i) for i in range(32)) | frozenset(chr(127))
+ 
+ # Neither of these sets include quotation mark or backslash. They are
+@@ -482,10 +475,6 @@ def parse_key(src: str, pos: Pos) -> tuple[Pos, Key]:
+         pos = skip_chars(src, pos, TOML_WS)
+         pos, key_part = parse_key_part(src, pos)
+         key += (key_part,)
+-        if len(key) > MAX_KEY_PARTS:
+-            raise RecursionError(
+-                f"TOML key has more than the allowed {MAX_KEY_PARTS} parts"
+-            )
+         pos = skip_chars(src, pos, TOML_WS)
+ 
+ 
+diff --git a/tests/test_misc.py b/tests/test_misc.py
+index e5e5637..c2f6bb7 100644
+--- a/tests/test_misc.py
++++ b/tests/test_misc.py
+@@ -130,23 +130,6 @@ class TestMiscellaneous(unittest.TestCase):
+         ):
+             tomllib.loads(recursive_table_toml)
+ 
+-    def test_key_recursion_limit(self):
+-        nest_count = 310
+-        nested_key_toml = "a." * nest_count + "a = 1"
+-        tomllib.loads(nested_key_toml)
+-
+-        nest_count = sys.getrecursionlimit() - 2
+-        nested_key_toml = "a." * nest_count + "a = 1"
+-        tomllib.loads(nested_key_toml)
+-
+-        nest_count = sys.getrecursionlimit() + 2
+-        nested_key_toml = "a." * nest_count + "a = 1"
+-        with self.assertRaisesRegex(
+-            RecursionError,
+-            r"TOML key has more than the allowed [0-9]+ parts",
+-        ):
+-            tomllib.loads(nested_key_toml)
+-
+     def test_types_import(self):
+         """Test that `_types` module runs.
+ 
+

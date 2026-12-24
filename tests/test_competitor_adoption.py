@@ -183,6 +183,30 @@ class ExternalReviewImportTests(unittest.TestCase):
         with self.assertRaisesRegex(AuditError, "comments"):
             import_opencode_review(self.home, self.rec["slug"], self.cr_id, str(bad))
 
+    def test_v115_terminal_state_shapes_are_read_correctly(self):
+        complete = self._write_ocr(
+            ocr_payload([], status="complete", manifest={"terminal_state": "complete"}), "v115-complete.json"
+        )
+        payload, _, _ = import_opencode_review(self.home, self.rec["slug"], self.cr_id, str(complete))
+        self.assertTrue(payload["empty_success_comments"])
+        self.assertTrue(payload["review"]["run_completed"])
+        self.assertEqual(payload["review"]["terminal_state"], "complete")
+
+        partial_manifest = self._write_ocr(
+            ocr_payload([], status="complete", manifest={"terminal_state": "partial"}), "v115-partial.json"
+        )
+        partial_payload, _, _ = import_opencode_review(self.home, self.rec["slug"], self.cr_id, str(partial_manifest))
+        self.assertFalse(partial_payload["empty_success_comments"])
+        self.assertFalse(partial_payload["review"]["run_completed"])
+
+        failed = self._write_ocr(
+            {"status": "failed", "comments": None, "manifest": {"terminal_state": "failed"},
+             "message": "review failed: all 1 file review(s) failed"},
+            "v115-failed.json",
+        )
+        with self.assertRaisesRegex(AuditError, "terminal_state=failed"):
+            import_opencode_review(self.home, self.rec["slug"], self.cr_id, str(failed))
+
     def test_changed_worktree_and_proposal_are_rejected(self):
         ocr_file = self._write_ocr(ocr_payload([]), "empty.json")
         write(self.target / "calc.py", "def add(a, b):\n    return a * b\n")

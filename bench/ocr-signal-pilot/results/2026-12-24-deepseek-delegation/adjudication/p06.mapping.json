@@ -1,0 +1,46 @@
+[
+  {
+    "id": 1,
+    "arm": "ocr",
+    "original_path": "src/click/core.py",
+    "original_lines": [
+      3273,
+      3274
+    ],
+    "severity": "medium",
+    "category": "bug"
+  },
+  {
+    "id": 2,
+    "arm": "baseline",
+    "original_path": "src/click/core.py",
+    "original_lines": [
+      3273,
+      3274
+    ],
+    "severity": "medium",
+    "category": "bug"
+  },
+  {
+    "id": 3,
+    "arm": "ocr",
+    "original_path": "src/click/core.py",
+    "original_lines": [
+      3442,
+      3448
+    ],
+    "severity": "medium",
+    "category": "bug"
+  },
+  {
+    "id": 4,
+    "arm": "ocr",
+    "original_path": "src/click/core.py",
+    "original_lines": [
+      3450,
+      3454
+    ],
+    "severity": "medium",
+    "category": "bug"
+  }
+]

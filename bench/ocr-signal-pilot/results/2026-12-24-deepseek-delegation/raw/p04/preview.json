@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "mode": "commit",
+  "repository": "<PILOT_WORK>/repos/packaging",
+  "commit": "932185317c602296b9aadf62e82ef026d27a7352",
+  "background": "Review the change to version-specifier parsing in src/packaging/_parser.py.",
+  "total_files": 1,
+  "reviewable_count": 1,
+  "excluded_count": 0,
+  "total_insertions": 2,
+  "total_deletions": 1,
+  "reviewable_files": [
+    {
+      "path": "src/packaging/_parser.py",
+      "status": "modified",
+      "insertions": 2,
+      "deletions": 1
+    }
+  ],
+  "excluded_files": []
+}

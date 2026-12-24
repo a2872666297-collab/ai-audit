@@ -1,0 +1,29 @@
+{
+  "schema_version": "1",
+  "mode": "commit",
+  "repository": "<PILOT_WORK>/repos/tomli",
+  "commit": "fba7dc529378f26dfed569b4dd5a998b90df0bf3",
+  "background": "Review the change to TOML key parsing and its tests in src/tomli/_parser.py and tests/test_misc.py.",
+  "total_files": 2,
+  "reviewable_count": 1,
+  "excluded_count": 1,
+  "total_insertions": 0,
+  "total_deletions": 28,
+  "reviewable_files": [
+    {
+      "path": "src/tomli/_parser.py",
+      "status": "modified",
+      "insertions": 0,
+      "deletions": 11
+    }
+  ],
+  "excluded_files": [
+    {
+      "path": "tests/test_misc.py",
+      "status": "modified",
+      "insertions": 0,
+      "deletions": 17,
+      "exclude_reason": "default_path"
+    }
+  ]
+}

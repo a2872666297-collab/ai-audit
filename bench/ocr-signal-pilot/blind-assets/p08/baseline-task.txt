@@ -1,0 +1,28 @@
+You are a careful senior software engineer reviewing a proposed change.
+
+Stated intent supplied by the author: Review the change to flag default rendering in flag.go.
+Do not assume that statement is correct: judge the actual diff.
+
+Review only the unified diff below. This is a single-pass review: do not use tools, open repository files, or consult external sources. Report concrete defects introduced or exposed by this change: correctness bugs, security issues, data loss, error-handling failures, API/contract breaks, or important missing tests. Report only actionable issues you are confident enough to defend; avoid pure style preferences. If no defensible issue exists, report none.
+
+Return exactly one JSON object with this shape (and no Markdown fence):
+{"comments":[{"path":"repo/relative/path","start_line":1,"end_line":1,"severity":"critical|high|medium|low","category":"bug|security|performance|maintainability|test|style|documentation|other","content":"what is wrong and the concrete consequence"}]}
+
+UNIFIED DIFF:
+diff --git a/flag.go b/flag.go
+index 9576f3f..2157d41 100644
+--- a/flag.go
++++ b/flag.go
+@@ -627,10 +627,7 @@ func (f *Flag) defaultIsZeroValue() bool {
+ 		return f.DefValue == ""
+ 	case *ipValue, *ipMaskValue, *ipNetValue:
+ 		return f.DefValue == "<nil>"
+-	case *boolSliceValue, *durationSliceValue, *float32SliceValue, *float64SliceValue,
+-		*intSliceValue, *int32SliceValue, *int64SliceValue, *uintSliceValue,
+-		*ipSliceValue, *ipNetSliceValue, *stringSliceValue, *stringArrayValue,
+-		*stringToStringValue, *stringToIntValue, *stringToInt64Value:
++	case *intSliceValue, *stringSliceValue, *stringArrayValue:
+ 		return f.DefValue == "[]"
+ 	default:
+ 		switch f.DefValue {
+
