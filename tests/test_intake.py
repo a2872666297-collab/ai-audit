@@ -548,6 +548,7 @@ class IntakePatrolAndHygieneTests(unittest.TestCase):
 
 
 @pytest.mark.xdist_group(name="intake_real_sandbox")
+@pytest.mark.e2e
 @unittest.skipIf(IS_IN_SANDBOX, "沙盒内部跳过会嵌套启动沙盒的测试（由环境变量 AUDITKIT_INTAKE_SANDBOX 触发）")
 class IntakeRealSandboxEndToEndTests(unittest.TestCase):
     """真实临时副本沙盒测试：跑全量 pytest 与 bench --require-calibrated；不设 mock。"""

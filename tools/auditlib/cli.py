@@ -111,6 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("validate", help="校验报告与评分")
     p.add_argument("--slug", required=True)
+    p.add_argument("--kind", choices=["audit", "implement"], default="audit")
     p.set_defaults(func=cmd_validate)
 
     p = sub.add_parser("baseline", help="保存哈希基线")
@@ -225,6 +226,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("apply-check", help="校验相对基线的全部变更是否在授权范围内")
     p.add_argument("--slug", required=True)
     p.add_argument("--target")
+    p.add_argument("--exclude", action="append", default=[])
     p.set_defaults(func=cmd_apply_check)
 
     p = sub.add_parser("verify", help="执行声明式验证步骤并对比修改前后结果")

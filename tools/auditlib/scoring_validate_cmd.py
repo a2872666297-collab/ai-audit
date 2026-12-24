@@ -18,10 +18,100 @@ from .scoring_validate import REPORT_TITLES, _check_evidence_links, _iter_scorin
 from .scoring_findings import _validate_findings_doc  # noqa: F401
 from .scoring_engine import compute_scores  # noqa: F401
 
+
+def _scan_implement_secrets(adir: Path, errors: list[str]) -> None:
+    files = [adir / n for n in ("report.md", "evidence.jsonl", "findings.json", "reviews.jsonl")]
+    rdir = adir / "reviews"
+    if rdir.is_dir():
+        files.extend(sorted(rdir.glob("*.json")))
+    for p in files:
+        if p.exists():
+            for h in find_secret_matches(read_text(p), p.relative_to(adir).as_posix())[:20]:
+                errors.append(f"疑似密钥泄漏: {h['rule']} @ {h['locator']} ({h['preview']})")
+
+
+def _validate_implement_kind(home: Path, adir: Path, slug: str, args) -> tuple[list[str], list[str]]:
+    """IMPLEMENT/VERIFY 专项档案强校验：不是放宽校验，而是校验该类档案真正该有的硬证据与门槛。"""
+    from .review_gate import validate_review_gate
+    from .verification_rollback import _authorization_state, _compute_scope_report
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    required = ["authorization.json", "baseline.json", "plan.json", "findings.json",
+                "evidence.jsonl", "reviews.jsonl", "report.md"]
+    for name in required:
+        p = adir / name
+        if not p.exists():
+            errors.append(f"缺少必要文件: {name}")
+        elif name in ("report.md", "evidence.jsonl") and not read_text(p).strip():
+            errors.append(f"必要文件为空: {name}")
+    if errors:
+        return errors, warnings
+
+    try:
+        _auth, _rules, auth_problems = _authorization_state(adir, slug)
+        errors.extend(f"授权记录无效: {x}" for x in auth_problems)
+        fdoc = load_json(adir / "findings.json")
+        if not isinstance(fdoc, dict) or not isinstance(fdoc.get("findings"), list):
+            raise AuditError("findings.json 缺少 findings 数组")
+    except AuditError as exc:
+        errors.append(f"档案 JSON 无法解析: {exc}")
+        return errors, warnings
+
+    ev_map = _load_evidence(adir / "evidence.jsonl", errors, warnings)
+    ev_ids = set(ev_map.keys())
+    rubric_path = home / "rubric" / "rubric.v1.json"
+    if not rubric_path.exists():
+        errors.append(f"缺少 rubric/rubric.v1.json，无法校验 findings 规则与结构: {rubric_path}")
+    else:
+        _validate_findings_doc(fdoc, load_json(rubric_path), ev_ids, errors, warnings)
+    validate_review_gate(adir, fdoc, ev_ids, errors, warnings)
+
+    has_pass_review = False
+    for line in read_text(adir / "reviews.jsonl").splitlines():
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(rec, dict) and rec.get("verdict") in ("pass", "通过"):
+            has_pass_review = True
+            break
+    if not has_pass_review:
+        errors.append("reviews.jsonl 中缺少 verdict=pass 的独立复核记录")
+
+    open_p01 = [f"{f.get('id')}({f.get('priority')})" for f in fdoc["findings"]
+                if isinstance(f, dict) and f.get("status") not in ("fixed", "closed")
+                and f.get("priority") in ("P0", "P1")]
+    if open_p01:
+        errors.append("存在未关单的 P0/P1 发现，不得通过 IMPLEMENT 交付校验: " + ", ".join(open_p01))
+    open_low = [str(f.get("id")) for f in fdoc["findings"]
+                if isinstance(f, dict) and f.get("status") not in ("fixed", "closed")
+                and f.get("priority") not in ("P0", "P1")]
+    if open_low:
+        warnings.append("仍有未关单的 P2/P3 发现（仅告警，请确认已在报告中说明）: " + ", ".join(open_low))
+
+    try:
+        scope_rep = _compute_scope_report(adir, slug, getattr(args, "target", None))
+        if not scope_rep["within_scope"]:
+            errors.append("存在超出授权范围的变更文件（越界）: " + ", ".join(scope_rep["violations"]))
+    except AuditError as exc:
+        errors.append(f"授权范围现场复算失败: {exc}")
+
+    _scan_implement_secrets(adir, errors)
+    return errors, warnings
+
+
 def cmd_validate(args) -> int:
     home = home_dir(args)
     slug = slug_ok_or_raise(args.slug)
     adir = audit_dir(home, slug)
+    if getattr(args, "kind", "audit") == "implement":
+        errors, warnings = _validate_implement_kind(home, adir, slug, args)
+        print(json.dumps({"slug": slug, "kind": "implement", "valid": not errors,
+                          "errors": errors, "warnings": warnings}, ensure_ascii=False, indent=2))
+        return 0 if not errors else 1
     errors: list[str] = []
     warnings: list[str] = []
 

@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v1.15.2 — 2026-12-24
+
+用户对本仓自评后指示「把防过度工程化自审做成报告，下次会话看到直接开始审计并自己修改代码」。本轮先按用户跨会话预授权完成本地改造与独立复核（R-001），再经用户「提交并且合并发版」指令同步版本号 `1.15.2` 并交付发布。对 `ai-audit` 自身做减法（不改 A/B/C/S 权重与公式、不削弱 `review_gate` 独立复核、不减 CI 与 `review-change verify` 默认测试覆盖、不动冻结哈希模块）：
+
+- **`apply-check` 本地产物误报修复**：`cmd_apply_check` 抽出共享函数 `_compute_scope_report`（`verification_rollback.py`），自动用 `git check-ignore`（批量 `-z --stdin`）过滤 `.gitignore` 忽略的运行文件，并始终排除工具自身的 `adir` 档案目录（旧实现连工具刚写的 `baseline.json`、`change-report.json` 都误判为越界报退出码 1）。支持可重复参数 `--exclude`（fnmatch）；`old`/`new` 两侧同步过滤避免历史 gitignored 文件被误判为 `removed`；被忽略项完整写入 `ignored_paths`/`ignored_count` 透明可查，未忽略源码改动仍严格按 `allowed_paths` 核对。
+- **`validate --kind implement` 专项档案强校验**：`validate` 新增可选参数 `--kind`（默认 `audit` 行为不变）。`implement` 面向无全量画像评分文件的 IMPLEMENT/VERIFY 档案，强校验必要文件、授权合法性（复用 `_authorization_state`）、证据与 findings 结构/规则来源、`review_gate` 与 `pass` 复核记录、无未关单 P0/P1（P2/P3 仅告警）、现场重算范围无越界与密钥扫描。
+- **`AGENTS.md` 规则文本瘦身**：从 17,109 字符精简至约 12,439 字符（-27%），`instruction_chars`（含 README）从 21,297 降至约 16,627。删掉与 `docs/命令参考.md` 重复的 CLI 参数说明书段落（先核实细节已在命令参考完整覆盖），完整保留 §2 红线、A/B/C/S 评分与 B 绑定/C 证据契约、`review_gate` 独立复核（含四档 `independence_level`）、按需教学规则与报告必填关键词（`内聚`/`耦合`/`一次审完`）。同步补写 `apply-check` 与 `validate --kind implement` 现行行为说明。
+- **测试分流便利（不减少默认覆盖）**：`pytest.ini` 注册 `e2e` marker 并标在 `IntakeRealSandboxEndToEndTests` 上（`addopts` 不变，CI 与 `review-change verify` 仍跑全量）；新增零子进程 AST 契约测试检查 `bridge_soak.py` 调用 `ai_bridge`/`auditkit` 均传 `--home`。
+- **保持不变的五问评估（A5 / KEEP）**：`_test_tampering_cues` 仍为测试数/断言净减少的轻量启发式检查，经五问评估决定 **KEEP 不扩写复杂 AST 语义规则**（避免为低概率等价替换场景引入大量易误报代码，由 `review_gate` 独立复核兜底）。
+- **测试**：新增 `tests/test_self_slimming.py`（真实子进程 CLI 篡改/越界拒绝与过滤测试、marker 收集测试、AST 契约测试），既有测试仅新增 1 行 `@pytest.mark.e2e` 装饰器（测试定义与断言行数零净减少）。
+
 ## v1.15.1 — 2026-12-24
 
 本轮按用户连续明确指令，一次性落地独立复核（R-001/R-002 等）提出的**全部**非阻塞加固与备查建议，不改 A/B/C/S 评分权重、不改 `complete` 门禁公式与旧 `frozen_hash` 哈希公式：

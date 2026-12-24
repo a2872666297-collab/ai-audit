@@ -269,10 +269,36 @@ def cmd_rollback(args) -> int:
     return 0
 
 
-def cmd_apply_check(args) -> int:
-    home = home_dir(args)
-    slug = slug_ok_or_raise(args.slug)
-    adir = audit_dir(home, slug)
+def _git_ignored_paths(target: Path, rels: list[str]) -> set[str]:
+    """批量调用 git check-ignore（stdin 传 NUL 分隔路径，原生支持中文/空格路径）返回被 .gitignore 忽略的子集。
+
+    非 git 工作区或 git 不可用/报错时返回空集合（不静默放大过滤范围）。
+    """
+    if not rels:
+        return set()
+    payload = ("\0".join(r.replace("\\", "/") for r in rels) + "\0").encode("utf-8")
+    try:
+        p = subprocess.run(["git", "-C", str(target), "check-ignore", "-z", "--stdin"],
+                           input=payload, capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    if p.returncode not in (0, 1):
+        return set()
+    out = (p.stdout or b"").decode("utf-8", errors="replace")
+    return {x.replace("\\", "/") for x in out.split("\0") if x}
+
+
+def _scope_excluded(rel: str, adir_rel: str | None, patterns: list[str]) -> bool:
+    """判断相对路径是否属于工具自身档案目录或显式排除规则（fnmatch 大小写敏感）。"""
+    rel = rel.replace("\\", "/")
+    if adir_rel and (rel == adir_rel or rel.startswith(adir_rel + "/")):
+        return True
+    return any(fnmatch.fnmatchcase(rel, pat.replace("\\", "/")) for pat in patterns)
+
+
+def _compute_scope_report(adir: Path, slug: str, target_arg: str | None = None,
+                          exclude: list[str] | None = None) -> dict:
+    """共享范围比对：只对非 gitignore、非工具自身 adir、非显式 exclude 的路径比较授权范围，忽略项透明列出。"""
     auth_path = adir / "authorization.json"
     if not auth_path.exists():
         raise AuditError("未找到授权记录（authorization.json），禁止进入 IMPLEMENT 或变更检查")
@@ -293,10 +319,26 @@ def cmd_apply_check(args) -> int:
     if not baseline_path.exists():
         raise AuditError("缺少 baseline.json，请先运行 baseline 保存基线")
     baseline = load_json(baseline_path)
-    target = resolve_target(args.target) if getattr(args, "target", None) else resolve_target(baseline["target"])
+    target = resolve_target(target_arg) if target_arg else resolve_target(baseline["target"])
     files_info, digest, _ = walk_and_hash(target)
-    old = baseline.get("files") or {}
-    new = {rel: info["sha256"] for rel, info in files_info.items()}
+    old_all = {r.replace("\\", "/"): h for r, h in (baseline.get("files") or {}).items()}
+    cur_all = {r.replace("\\", "/"): info["sha256"] for r, info in files_info.items()}
+
+    adir_rel = None
+    try:
+        adir_rel = adir.resolve().relative_to(target.resolve()).as_posix()
+    except (ValueError, OSError):
+        adir_rel = None
+    patterns = [str(p) for p in (exclude or []) if str(p).strip()]
+
+    all_keys = sorted(set(old_all) | set(cur_all))
+    git_ign = _git_ignored_paths(target, all_keys)
+    ignored = sorted(r for r in all_keys if r in git_ign or _scope_excluded(r, adir_rel, patterns))
+    ignored_set = set(ignored)
+
+    # old/new 两侧按同一过滤规则过滤，避免基线中的 gitignored 文件在排除后被误判为 removed
+    old = {r: h for r, h in old_all.items() if r not in ignored_set}
+    new = {r: h for r, h in cur_all.items() if r not in ignored_set}
     added = sorted(set(new) - set(old))
     removed = sorted(set(old) - set(new))
     modified = sorted(r for r in (set(new) & set(old)) if new[r] != old[r])
@@ -304,12 +346,20 @@ def cmd_apply_check(args) -> int:
     rules = auth.get("allowed_paths") or []
     violations = [r for r in changed if not _path_allowed(r, rules)]
     within = len(violations) == 0
-    report = {
+    return {
         "slug": slug, "checked_at": now_iso(), "authorization_id": auth.get("authorization_id"),
         "allowed_paths": rules, "counts": {"added": len(added), "modified": len(modified), "removed": len(removed)},
         "added": added, "modified": modified, "removed": removed,
         "violations": violations, "within_scope": within, "current_digest": digest,
+        "ignored_count": len(ignored), "ignored_paths": ignored,
     }
+
+
+def cmd_apply_check(args) -> int:
+    home = home_dir(args)
+    slug = slug_ok_or_raise(args.slug)
+    adir = audit_dir(home, slug)
+    report = _compute_scope_report(adir, slug, getattr(args, "target", None), getattr(args, "exclude", None))
     write_json(adir / "change-report.json", report)
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0 if within else 1
+    return 0 if report["within_scope"] else 1
