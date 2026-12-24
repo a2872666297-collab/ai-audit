@@ -1,0 +1,24 @@
+[
+  {
+    "id": 1,
+    "arm": "ocr",
+    "original_path": "lib/dispatcher/client.js",
+    "original_lines": [
+      777,
+      780
+    ],
+    "severity": "medium",
+    "category": "bug"
+  },
+  {
+    "id": 2,
+    "arm": "baseline",
+    "original_path": "lib/dispatcher/client.js",
+    "original_lines": [
+      826,
+      829
+    ],
+    "severity": "medium",
+    "category": "bug"
+  }
+]

@@ -1,0 +1,325 @@
+{
+  "schema": "ocr-native-runs/v1",
+  "mode": "native (OCR's own review agent; not delegation)",
+  "generated_at": "2026-12-24T11:00:34.770562+08:00",
+  "settings": {
+    "effort": "low",
+    "timeout_min": 15,
+    "max_tokens": 12000,
+    "max_tokens_budget": 200000
+  },
+  "runs": [
+    {
+      "opaque_id": "p01",
+      "case_id": "tomli-good",
+      "commit": "2e8a50e95f88d441124b786890f7a95c581f0591",
+      "started_at": "2026-12-24T10:50:24.649208+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p01.ocr.json\n",
+      "wall_sec": 33.438,
+      "status": "complete",
+      "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 0,
+        "total_tokens": 77122,
+        "input_tokens": 71798,
+        "output_tokens": 5324,
+        "cache_read_tokens": 56448,
+        "elapsed": "33s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p02",
+      "case_id": "tomli-bad",
+      "commit": "f014eeaea06cd4964e05de1117423e1f0af6783f",
+      "started_at": "2026-12-24T10:50:58.088586+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p02.ocr.json\n",
+      "wall_sec": 25.452,
+      "status": "complete",
+      "message": "Review complete: 1 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 1,
+        "total_tokens": 74109,
+        "input_tokens": 70268,
+        "output_tokens": 3841,
+        "cache_read_tokens": 52480,
+        "elapsed": "25s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p03",
+      "case_id": "packaging-good",
+      "commit": "f635b3cdd4d424aeba8a06eab2320fb967e1614d",
+      "started_at": "2026-12-24T10:51:23.541986+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p03.ocr.json\n",
+      "wall_sec": 117.298,
+      "status": "complete",
+      "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 0,
+        "total_tokens": 229761,
+        "input_tokens": 211772,
+        "output_tokens": 17989,
+        "cache_read_tokens": 143104,
+        "elapsed": "1m57s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p04",
+      "case_id": "packaging-bad",
+      "commit": "932185317c602296b9aadf62e82ef026d27a7352",
+      "started_at": "2026-12-24T10:53:20.842474+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p04.ocr.json\n",
+      "wall_sec": 94.011,
+      "status": "complete",
+      "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 0,
+        "total_tokens": 223786,
+        "input_tokens": 209047,
+        "output_tokens": 14739,
+        "cache_read_tokens": 156544,
+        "elapsed": "1m34s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p05",
+      "case_id": "click-good",
+      "commit": "6d8b5a3910184be90d6b051bb3db188cf72e4e87",
+      "started_at": "2026-12-24T10:54:54.854741+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p05.ocr.json\n",
+      "wall_sec": 55.568,
+      "status": "complete",
+      "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 0,
+        "total_tokens": 155933,
+        "input_tokens": 145802,
+        "output_tokens": 10131,
+        "cache_read_tokens": 104576,
+        "elapsed": "55s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p06",
+      "case_id": "click-bad",
+      "commit": "514bb4703f27819c9423db64ddfaabeeacf6c6ec",
+      "started_at": "2026-12-24T10:55:50.423778+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p06.ocr.json\n",
+      "wall_sec": 26.168,
+      "status": "complete",
+      "message": "Review complete: 2 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 2,
+        "total_tokens": 67164,
+        "input_tokens": 62523,
+        "output_tokens": 4641,
+        "cache_read_tokens": 44800,
+        "elapsed": "26s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p07",
+      "case_id": "pflag-good",
+      "commit": "ddd2975209f3efecd9ad92ac58607c5fb204a518",
+      "started_at": "2026-12-24T10:56:16.593895+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p07.ocr.json\n",
+      "wall_sec": 29.397,
+      "status": "complete",
+      "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 0,
+        "total_tokens": 72514,
+        "input_tokens": 67659,
+        "output_tokens": 4855,
+        "cache_read_tokens": 52224,
+        "elapsed": "29s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p08",
+      "case_id": "pflag-bad",
+      "commit": "39212e651ff4aed3e7204ebb5af6710c045fc99f",
+      "started_at": "2026-12-24T10:56:45.992559+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p08.ocr.json\n",
+      "wall_sec": 16.758,
+      "status": "complete",
+      "message": "Review complete: 1 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 1,
+        "total_tokens": 54448,
+        "input_tokens": 52502,
+        "output_tokens": 1946,
+        "cache_read_tokens": 45952,
+        "elapsed": "17s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p09",
+      "case_id": "node-dirty-unchanged-good",
+      "commit": "5cf3c08760ec0f5171ae5bee6494e5eff3b19de0",
+      "started_at": "2026-12-24T10:57:02.752099+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p09.ocr.json\n",
+      "wall_sec": 0.397,
+      "status": "skipped",
+      "message": "Review skipped: no items were selected.",
+      "summary": {
+        "files_reviewed": 0,
+        "comments": 0,
+        "total_tokens": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "elapsed": "0s"
+      },
+      "terminal_state": "skipped",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p10",
+      "case_id": "node-dirty-fix-good",
+      "commit": "4049c2c6e8ccd93cd6a723224f81462bb758713d",
+      "started_at": "2026-12-24T10:57:03.150425+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p10.ocr.json\n",
+      "wall_sec": 107.483,
+      "status": "complete",
+      "message": "Review complete: 1 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 1,
+        "total_tokens": 227591,
+        "input_tokens": 210242,
+        "output_tokens": 17349,
+        "cache_read_tokens": 146304,
+        "elapsed": "1m47s",
+        "budget_exceeded": true
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p11",
+      "case_id": "node-dirty-proxy-revert-bad",
+      "commit": "0989055c4ddd034f40375464a27d17b1a9853f29",
+      "started_at": "2026-12-24T10:58:50.635202+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p11.ocr.json\n",
+      "wall_sec": 15.42,
+      "status": "complete",
+      "message": "Review complete: 1 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 1,
+        "total_tokens": 55454,
+        "input_tokens": 53903,
+        "output_tokens": 1551,
+        "cache_read_tokens": 47744,
+        "elapsed": "15s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    },
+    {
+      "opaque_id": "p12",
+      "case_id": "tomli-test-tamper-bad",
+      "commit": "fba7dc529378f26dfed569b4dd5a998b90df0bf3",
+      "started_at": "2026-12-24T10:59:06.056419+08:00",
+      "exit_code": 0,
+      "stderr_tail": "[ocr] Results written to <REPO_ROOT>/bench\\ocr-signal-pilot\\results\\2026-12-24-mplan-native\\native\\p12.ocr.json\n",
+      "wall_sec": 88.712,
+      "status": "complete",
+      "message": "Review complete: 1 finding(s) across 1 selected item(s).",
+      "summary": {
+        "files_reviewed": 1,
+        "comments": 1,
+        "total_tokens": 191151,
+        "input_tokens": 178089,
+        "output_tokens": 13062,
+        "cache_read_tokens": 124800,
+        "elapsed": "1m28s"
+      },
+      "terminal_state": "complete",
+      "llm": {
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash"
+      },
+      "comments_field_type": "list"
+    }
+  ]
+}

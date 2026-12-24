@@ -1,0 +1,15 @@
+{
+  "comments": [
+    {
+      "path": "lib/dispatcher/proxy-agent.js",
+      "content": "Assigning `opts.headers` directly aliases the caller's object, and lines 139-145 then mutate it in place by writing `proxy-authorization` into it. This reintroduces the leak the removed comment guarded against: `EnvHttpProxyAgent` passes the *same* headers object to the no-proxy `Agent` and to both `ProxyAgent` instances (`new ProxyAgent({ ...proxyOpts, uri })` only shallow-copies), so proxy credentials get written into the object shared with direct (non-proxied) requests and with the caller's own `opts.headers`, and can be sent to the target origin instead of only to the proxy. Please restore a shallow copy so the injection stays local to this agent.",
+      "suggestion_code": "    // Copy the caller's headers: proxy-authorization is added below, and it\n    // must not leak into an object the caller shares with other agents (such\n    // as the HTTP and HTTPS proxies of an EnvHttpProxyAgent) or requests.\n    this[kProxyHeaders] = { ...opts.headers }",
+      "existing_code": "    this[kProxyHeaders] = opts.headers || {}",
+      "start_line": 132,
+      "end_line": 132,
+      "thinking": "I have enough evidence. The issue: aliasing `opts.headers` and mutating it with `proxy-authorization` leaks credentials into the caller's object, shared by EnvHttpProxyAgent's multiple agents (http/https proxy agents and even the noProxy Agent which uses agentOpts.headers for direct requests). The removed comment documented exactly why the copy was necessary.\n\nLet me submit the comment on line 132.",
+      "category": "security",
+      "severity": "critical"
+    }
+  ]
+}

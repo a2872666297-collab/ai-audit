@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 未发布 — OCR 原生模式对照落盘与运行口径修正
+
+- **新增实测三落盘数据（完整跑完 + 盲裁 + 真实 Token/墙钟采集）**：`bench/ocr-signal-pilot/results/2026-12-24-mplan-native/`——在 MiniMax M Plan `DeepSeek-Flash` 同端点同模型下比较“OCR 原生模式”与“普通一次性审查”。本次 12 案例单次样本结果：坏改动抓出普通臂 6/6 vs OCR 原生 5/6（漏 `packaging-bad`），好改动评论 5 条 vs 1 条（真缺陷均 0）；Token 合计 11,251 vs 1,429,033（约 127×），墙钟 25.8s vs 610.1s（约 24×）。报告如实写明限制：普通臂 `reasoning_effort=none` 而 OCR `--effort low` 思考强度不对等、样本小单次运行、LLM 裁决非人工金标准。
+- **实验二（本地 Qwen4-35B-A3B）作为中止存档提交**：`results/2026-12-24-qwen-native/` 明确标记 `status: aborted`、附专用 `README.md` 说明未跑完且 `comments` 与 `baseline-runs.json` 混有多次尝试记录、不自洽；**不生成汇总报告、不参与效果结论**。
+- **修正原生运行/计分脚本与路径卫生**：
+  - `run_native_arm.py` 与 `run_baseline_arm_local.py` 对 `skipped` / `partial` / `failed` / `comments=null` / 运行错误显式写出 `status="not_run"` 或 `status="error"`，不再写成 `{"comments": []}` 假装“审查后 0 问题”；日志尾部自动脱去本机绝对路径。
+  - `score_native_experiment.py` 以 `native-runs.json` / `baseline-runs.json` 的真实运行状态为准判定 `ok` vs `not_run`（修正纯文档案例 `node-dirty-unchanged-good` 被算成 OCR “0 评论”为现在的“未运行 1 例”），移除串味的委派固定输入字节与委派规则统计，改为原生口径说明与缓存 Token 参考；纯函数 `build_report` / `render_md` 支持离线精确复算。
+  - `make_adjudication.py` 支持 `--results` 指定目录、跳过 `not_run`/`error` 评论文件，`index.json` 只写相对文件名（已发布 `mplan-native` 的 `packet.txt`/`mapping.json`/`verdicts.json`/原始评论文件内容保持哈希不变）。
+- **测试与文档**：`tests/test_ocr_signal_pilot.py` 新增原生实验复算/未运行不充 0 评论/裁决一一对应/成本对账/相对路径/中止存档断言（原有全目录 `C://Users` 泄漏扫描覆盖全部新增文件）；同步 `bench/ocr-signal-pilot/README.md` 与 `docs/竞品吸收-首版.md` §2.6/§3（标明已完成与未完成的边界）。本段为数据与实验脚本补充，产品版本号保持 `1.14.0`。
+
 ## v1.14.0 — 2026-12-24
 
 本轮把外部工具接成**可选线索 / 体检灯**，并用真实盲测实测了 OpenCodeReview（OCR）委派模式到底有没有帮助。延续 v1.13“只作线索、不进评分、不改门禁”的原则，不把外部规则严重度直接当裁判，也不把单次小样本实测夸大成产品结论。

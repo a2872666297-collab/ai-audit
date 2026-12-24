@@ -1,0 +1,24 @@
+[
+  {
+    "id": 1,
+    "arm": "baseline",
+    "original_path": "flag.go",
+    "original_lines": [
+      630,
+      630
+    ],
+    "severity": "high",
+    "category": "bug"
+  },
+  {
+    "id": 2,
+    "arm": "ocr",
+    "original_path": "flag.go",
+    "original_lines": [
+      630,
+      631
+    ],
+    "severity": "high",
+    "category": "bug"
+  }
+]

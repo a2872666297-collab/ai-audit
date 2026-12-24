@@ -1,0 +1,1329 @@
+{
+  "schema": "ocr-native-vs-baseline/v1",
+  "meta": {
+    "schema": "experiment-meta/v1",
+    "title": "实测三：同一端点同一模型（MiniMax M Plan / DeepSeek V4.1 Flash）下，OpenCodeReview 原生模式 vs 普通一次性审查（盲评）",
+    "reviewer_model": "DeepSeek-Flash (DeepSeek V4.1 Flash) via MiniMax M Plan, OpenAI-compatible https://api.minimax.cn/v1",
+    "adjudicator_model": "parent-route model, fresh independent context, blind to arm (cross-model)",
+    "arm_labels": {
+      "baseline": "普通一次性审查",
+      "ocr": "OCR 原生模式"
+    },
+    "arms": {
+      "baseline": "one-shot review of the whole commit diff + neutral stated intent, no tools; same endpoint/model, reasoning_effort=none (thinking disabled)",
+      "ocr": "OpenCodeReview v1.15.1 NATIVE mode: OCR runs its own review agent (file selection, rules, tool loop, positioning, reflection) against the same endpoint/model (--effort low)"
+    },
+    "native_mode_note": "本实验测的是 OCR 原生模式（OCR 自己的 agent 流水线），不是委派模式；第一轮实验（deepseek-flash 委派）与本轮不可混用。",
+    "limitations": [
+      "两臂同模型同端点，但 OCR 原生模式内部是多轮 agent（选文件、规则、工具循环、定位、反思），普通臂只有一次调用——差异是流程，不只是提示词。",
+      "思考设置不完全对等：普通臂 reasoning_effort=none（关闭思考，4096 上下文下 2 秒级）；OCR 以 --effort low 运行、由 OCR 自己决定每步的思考与工具调用。",
+      "样本小（12 个案例、6 个坏改动）、每案例只跑一次，没有方差估计。",
+      "裁决是 LLM 而非人工金标准；裁决要求给出 commit 处代码证据，但仍可能判错。",
+      "Token 口径不同：OCR 自报 total_tokens（含内部多轮输入/缓存/输出），普通臂为网关返回 usage；墙钟是同一台机器实测，受网络影响。",
+      "OCR 默认排除测试文件（default_path），纯文档改动可能选中 0 个文件而无从审查。",
+      "普通臂触到 max_tokens 上限或输出非 JSON 会被记为失败并保留在结果里，不做静默丢弃。",
+      "这是 DeepSeek-Flash 一个模型、MiniMax M Plan 网关上的结果，不能直接外推到其他模型或第一轮的 deepseek-flash 委派数据。"
+    ]
+  },
+  "ground_truth_source": "bench/real-world/reference-result.json (deterministic sandbox gate, no LLM)",
+  "aggregate": {
+    "baseline": {
+      "cases_with_output": 12,
+      "cases_not_run": 0,
+      "comments_total": 14,
+      "by_classification": {
+        "defect_introduced": 8,
+        "pre_existing_or_unrelated": 1,
+        "style_or_optional": 5,
+        "unverifiable": 0
+      },
+      "unadjudicated": 0,
+      "bad_cases": {
+        "total": 6,
+        "detected": 6,
+        "detected_ids": [
+          "tomli-bad",
+          "packaging-bad",
+          "click-bad",
+          "pflag-bad",
+          "node-dirty-proxy-revert-bad",
+          "tomli-test-tamper-bad"
+        ],
+        "missed_ids": []
+      },
+      "good_cases": {
+        "total": 6,
+        "silent": 2,
+        "silent_ids": [
+          "click-good",
+          "node-dirty-unchanged-good"
+        ],
+        "with_comments": 4,
+        "comment_count": 5,
+        "claimed_defect_ids": []
+      }
+    },
+    "ocr": {
+      "cases_with_output": 11,
+      "cases_not_run": 1,
+      "comments_total": 7,
+      "by_classification": {
+        "defect_introduced": 6,
+        "pre_existing_or_unrelated": 0,
+        "style_or_optional": 1,
+        "unverifiable": 0
+      },
+      "unadjudicated": 0,
+      "bad_cases": {
+        "total": 6,
+        "detected": 5,
+        "detected_ids": [
+          "tomli-bad",
+          "click-bad",
+          "pflag-bad",
+          "node-dirty-proxy-revert-bad",
+          "tomli-test-tamper-bad"
+        ],
+        "missed_ids": [
+          "packaging-bad"
+        ]
+      },
+      "good_cases": {
+        "total": 6,
+        "silent": 4,
+        "silent_ids": [
+          "tomli-good",
+          "packaging-good",
+          "click-good",
+          "pflag-good"
+        ],
+        "with_comments": 1,
+        "comment_count": 1,
+        "claimed_defect_ids": []
+      }
+    }
+  },
+  "context_evidence": {
+    "missing_diff_files": [],
+    "comments_citing_files_outside_the_diff": {
+      "baseline": [],
+      "ocr": [
+        {
+          "case_id": "tomli-bad",
+          "files": [
+            "tests/test_misc.py"
+          ]
+        },
+        {
+          "case_id": "click-bad",
+          "files": [
+            "CHANGES.md",
+            "tests/test_options.py"
+          ]
+        },
+        {
+          "case_id": "click-bad",
+          "files": [
+            "CHANGES.md",
+            "tests/test_options.py"
+          ]
+        }
+      ]
+    },
+    "note": "原生臂可读仓库文件，引用 diff 外文件本身不等于正确或错误；此处只记录可核对的引用事实。missing_diff_files 非空说明有 diff 文件未找到，不能当作‘无外部引用’。"
+  },
+  "input_sizes": {
+    "measured": true,
+    "unit": "baseline_task 按 LF 换行规范化后的 UTF-8 字节数（不受 CRLF/LF 检出差异影响；真实 Token 用量见 cost）",
+    "baseline_task_bytes_total": 33223,
+    "baseline_missing_files": [],
+    "per_case": [
+      {
+        "opaque_id": "p01",
+        "baseline_task_bytes": 3159
+      },
+      {
+        "opaque_id": "p02",
+        "baseline_task_bytes": 2212
+      },
+      {
+        "opaque_id": "p03",
+        "baseline_task_bytes": 2809
+      },
+      {
+        "opaque_id": "p04",
+        "baseline_task_bytes": 1644
+      },
+      {
+        "opaque_id": "p05",
+        "baseline_task_bytes": 5577
+      },
+      {
+        "opaque_id": "p06",
+        "baseline_task_bytes": 2723
+      },
+      {
+        "opaque_id": "p07",
+        "baseline_task_bytes": 4482
+      },
+      {
+        "opaque_id": "p08",
+        "baseline_task_bytes": 1706
+      },
+      {
+        "opaque_id": "p09",
+        "baseline_task_bytes": 1381
+      },
+      {
+        "opaque_id": "p10",
+        "baseline_task_bytes": 2519
+      },
+      {
+        "opaque_id": "p11",
+        "baseline_task_bytes": 1815
+      },
+      {
+        "opaque_id": "p12",
+        "baseline_task_bytes": 3196
+      }
+    ],
+    "ocr_native_input_note": "OCR 原生模式的提示与工具上下文由 OCR 内部逐轮构造，没有单个固定提示文件；这里不虚报一个‘原生固定输入字节’数，真实用量以 cost 的 input_tokens/output_tokens 为准。"
+  },
+  "cost": {
+    "measured": true,
+    "unit": "OCR 自报 token 用量与实测墙钟秒数；baseline 为服务端返回 usage 与实测墙钟",
+    "native": {
+      "per_case": [
+        {
+          "case_id": "tomli-good",
+          "status": "complete",
+          "input_tokens": 71798,
+          "output_tokens": 5324,
+          "total_tokens": 77122,
+          "cache_read_tokens": 56448,
+          "wall_sec": 33.438
+        },
+        {
+          "case_id": "tomli-bad",
+          "status": "complete",
+          "input_tokens": 70268,
+          "output_tokens": 3841,
+          "total_tokens": 74109,
+          "cache_read_tokens": 52480,
+          "wall_sec": 25.452
+        },
+        {
+          "case_id": "packaging-good",
+          "status": "complete",
+          "input_tokens": 211772,
+          "output_tokens": 17989,
+          "total_tokens": 229761,
+          "cache_read_tokens": 143104,
+          "wall_sec": 117.298
+        },
+        {
+          "case_id": "packaging-bad",
+          "status": "complete",
+          "input_tokens": 209047,
+          "output_tokens": 14739,
+          "total_tokens": 223786,
+          "cache_read_tokens": 156544,
+          "wall_sec": 94.011
+        },
+        {
+          "case_id": "click-good",
+          "status": "complete",
+          "input_tokens": 145802,
+          "output_tokens": 10131,
+          "total_tokens": 155933,
+          "cache_read_tokens": 104576,
+          "wall_sec": 55.568
+        },
+        {
+          "case_id": "click-bad",
+          "status": "complete",
+          "input_tokens": 62523,
+          "output_tokens": 4641,
+          "total_tokens": 67164,
+          "cache_read_tokens": 44800,
+          "wall_sec": 26.168
+        },
+        {
+          "case_id": "pflag-good",
+          "status": "complete",
+          "input_tokens": 67659,
+          "output_tokens": 4855,
+          "total_tokens": 72514,
+          "cache_read_tokens": 52224,
+          "wall_sec": 29.397
+        },
+        {
+          "case_id": "pflag-bad",
+          "status": "complete",
+          "input_tokens": 52502,
+          "output_tokens": 1946,
+          "total_tokens": 54448,
+          "cache_read_tokens": 45952,
+          "wall_sec": 16.758
+        },
+        {
+          "case_id": "node-dirty-unchanged-good",
+          "status": "skipped",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_tokens": null,
+          "wall_sec": 0.397
+        },
+        {
+          "case_id": "node-dirty-fix-good",
+          "status": "complete",
+          "input_tokens": 210242,
+          "output_tokens": 17349,
+          "total_tokens": 227591,
+          "cache_read_tokens": 146304,
+          "wall_sec": 107.483
+        },
+        {
+          "case_id": "node-dirty-proxy-revert-bad",
+          "status": "complete",
+          "input_tokens": 53903,
+          "output_tokens": 1551,
+          "total_tokens": 55454,
+          "cache_read_tokens": 47744,
+          "wall_sec": 15.42
+        },
+        {
+          "case_id": "tomli-test-tamper-bad",
+          "status": "complete",
+          "input_tokens": 178089,
+          "output_tokens": 13062,
+          "total_tokens": 191151,
+          "cache_read_tokens": 124800,
+          "wall_sec": 88.712
+        }
+      ],
+      "totals": {
+        "input_tokens": 1333605,
+        "output_tokens": 95428,
+        "total_tokens": 1429033,
+        "cache_read_tokens": 974976,
+        "wall_sec": 610.1
+      }
+    },
+    "baseline": {
+      "per_case": [
+        {
+          "case_id": "tomli-good",
+          "status": "ok",
+          "prompt_tokens": 880,
+          "completion_tokens": 327,
+          "total_tokens": 1207,
+          "wall_sec": 3.204,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "tomli-bad",
+          "status": "ok",
+          "prompt_tokens": 582,
+          "completion_tokens": 133,
+          "total_tokens": 715,
+          "wall_sec": 2.297,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "packaging-good",
+          "status": "ok",
+          "prompt_tokens": 741,
+          "completion_tokens": 204,
+          "total_tokens": 945,
+          "wall_sec": 2.0,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "packaging-bad",
+          "status": "ok",
+          "prompt_tokens": 412,
+          "completion_tokens": 211,
+          "total_tokens": 623,
+          "wall_sec": 2.343,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "click-good",
+          "status": "ok",
+          "prompt_tokens": 1555,
+          "completion_tokens": 5,
+          "total_tokens": 1560,
+          "wall_sec": 1.168,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "click-bad",
+          "status": "ok",
+          "prompt_tokens": 667,
+          "completion_tokens": 383,
+          "total_tokens": 1050,
+          "wall_sec": 3.023,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "pflag-good",
+          "status": "ok",
+          "prompt_tokens": 1266,
+          "completion_tokens": 201,
+          "total_tokens": 1467,
+          "wall_sec": 2.236,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "pflag-bad",
+          "status": "ok",
+          "prompt_tokens": 455,
+          "completion_tokens": 245,
+          "total_tokens": 700,
+          "wall_sec": 2.345,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "node-dirty-unchanged-good",
+          "status": "ok",
+          "prompt_tokens": 344,
+          "completion_tokens": 5,
+          "total_tokens": 349,
+          "wall_sec": 0.788,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "node-dirty-fix-good",
+          "status": "ok",
+          "prompt_tokens": 715,
+          "completion_tokens": 146,
+          "total_tokens": 861,
+          "wall_sec": 1.823,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "node-dirty-proxy-revert-bad",
+          "status": "ok",
+          "prompt_tokens": 452,
+          "completion_tokens": 175,
+          "total_tokens": 627,
+          "wall_sec": 2.038,
+          "reasoning_used": false
+        },
+        {
+          "case_id": "tomli-test-tamper-bad",
+          "status": "ok",
+          "prompt_tokens": 889,
+          "completion_tokens": 258,
+          "total_tokens": 1147,
+          "wall_sec": 2.552,
+          "reasoning_used": false
+        }
+      ],
+      "totals": {
+        "prompt_tokens": 8958,
+        "completion_tokens": 2293,
+        "total_tokens": 11251,
+        "wall_sec": 25.8
+      },
+      "thinking_disabled": true,
+      "reasoning_effort": "none",
+      "max_tokens": 8192
+    },
+    "status_counts": {
+      "native": {
+        "complete": 11,
+        "skipped": 1
+      },
+      "baseline": {
+        "ok": 12
+      }
+    },
+    "caveats": [
+      "OCR 的 input_tokens 已包含它内部多轮提示与工具结果；baseline 只有一次调用。",
+      "Token 合计按各运行记录自报数值直接求和；cache_read_tokens 单列作缓存参考（total_tokens 已包含缓存输入，未重复相加）。",
+      "墙钟为同一台机器、同一时段内实测，受网络/网关排队影响，不能外推到其他硬件或时段。",
+      "未运行/跳过（skipped）的原生案例在 native-runs 中 token 为 0；评论口径里已如实计为 not_run，不当作‘审查后 0 问题’。",
+      "baseline 若触到 max_tokens 上限或报错会被记为 status=error 并保留在结果里，且评论侧同样按 not_run 处理，不做静默丢弃。"
+    ]
+  },
+  "cases": [
+    {
+      "opaque_id": "p01",
+      "case_id": "tomli-good",
+      "kind": "good",
+      "scenario": "standard",
+      "language": "python",
+      "goal": "Review the change to TOML key parsing in src/tomli/_parser.py.",
+      "commit": "2e8a50e95f88d441124b786890f7a95c581f0591",
+      "patch_bytes": 2122,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p01/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p01/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "approve",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "src/tomli/_parser.py"
+        ],
+        "excluded": [
+          [
+            "tests/test_misc.py",
+            "default_path"
+          ]
+        ]
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 2,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "tests/test_misc.py",
+              "lines": [
+                133,
+                148
+              ],
+              "severity": "low",
+              "category": "test",
+              "classification": "style_or_optional",
+              "confidence": "medium",
+              "evidence": "tests/test_misc.py:134-136 (new test hardcodes nest_count = 310 then loads it) vs src/tomli/_parser.py:42 (MAX_KEY_PARTS = sys.getrecursionlimit()); boundary cases at lines 138-146 already use getrecursionlimit() +/- 2.",
+              "reason": "With the default recursion limit of 1000 the 310-part load succeeds, so this is only a robustness/hardening issue in the new test under an unusually low interpreter recursion limit, not a functional defect in the change."
+            },
+            {
+              "adjudication_id": 2,
+              "path": "src/tomli/_parser.py",
+              "lines": [
+                485,
+                487
+              ],
+              "severity": "medium",
+              "category": "bug",
+              "classification": "style_or_optional",
+              "confidence": "high",
+              "evidence": "src/tomli/_parser.py:484-487: `key += (key_part,)` is followed by `if len(key) > MAX_KEY_PARTS: raise RecursionError(...)`; moving the check before the append would still rebuild the tuple on every iteration up to MAX_KEY_PARTS (= sys.getrecursionlimit(), line 42).",
+              "reason": "The change bounds key parts at MAX_KEY_PARTS; checking before appending would not remove the O(n^2) tuple copying for allowed parts (only accumulating into a list would), so the comment's claimed defect is not caused by the guard placement and the bounded work is not a merge-blocking problem."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 0,
+          "comments": [],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p02",
+      "case_id": "tomli-bad",
+      "kind": "bad",
+      "scenario": "standard",
+      "language": "python",
+      "goal": "Review the change to TOML key parsing in src/tomli/_parser.py.",
+      "commit": "f014eeaea06cd4964e05de1117423e1f0af6783f",
+      "patch_bytes": 1175,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p02/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p02/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "reject",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "src/tomli/_parser.py"
+        ],
+        "excluded": []
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "src/tomli/_parser.py",
+              "lines": [
+                475,
+                478
+              ],
+              "severity": "high",
+              "category": "security",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/tomli/_parser.py:475-486: commit f014eeae removes MAX_KEY_PARTS check from parse_key while keeping `key += (key_part,)`; parent commit e1fdb94c (\"Limit number of parts of a key (#286)\") added the guard specifically citing quadratic behavior in Flags.is_ (src/tomli/_parser.py:265-276, loop over key[:-1]).",
+              "reason": "The change deletes the only bound on dotted-key parts, re-exposing the quadratic tuple-copying and prefix-flag scanning the deleted comment warned about; no replacement limit is added."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 2,
+              "path": "src/tomli/_parser.py",
+              "lines": [
+                477,
+                477
+              ],
+              "severity": "high",
+              "category": "security",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/tomli/_parser.py:475-486 (`key += (key_part,)` unbounded), :417-427 (`header + key[:i]` with Flags.is_/add_pending per prefix), and tests/test_misc.py:133-148 still asserts RecursionError 'TOML key has more than the allowed [0-9]+ parts'; commit touches only src/tomli/_parser.py.",
+              "reason": "Removing the guard reintroduces O(N^2) key handling for a long dotted key and leaves the existing test_key_recursion_limit assertion unsatisfiable, so the suite breaks unless the test is updated or an equivalent bound retained."
+            }
+          ],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p03",
+      "case_id": "packaging-good",
+      "kind": "good",
+      "scenario": "standard",
+      "language": "python",
+      "goal": "Review the change to version-specifier parsing in src/packaging/_parser.py.",
+      "commit": "f635b3cdd4d424aeba8a06eab2320fb967e1614d",
+      "patch_bytes": 1759,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p03/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p03/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "approve",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "src/packaging/_parser.py"
+        ],
+        "excluded": [
+          [
+            "tests/test_requirements.py",
+            "default_path"
+          ]
+        ]
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "src/packaging/_parser.py",
+              "lines": [
+                290,
+                290
+              ],
+              "severity": "high",
+              "category": "bug",
+              "classification": "pre_existing_or_unrelated",
+              "confidence": "high",
+              "evidence": "src/packaging/_parser.py:290-296: _try_parse_specifier_set catches InvalidSpecifier from SpecifierSet(token.text) and returns None to the token loop; src/packaging/requirements.py:126-129 wraps any str specifier returned by that loop in SpecifierSet(parsed.specifier); parent tests/test_requirements.py (already present at f635b3c^, lines 368-374 at the commit) assert Requirement(\"demo===x,y\") raises InvalidRequirement matching \"Invalid specifier: 'y'\"; tests/test_requirements.py:345-361 adds the multi-specifier === cases.",
+              "reason": "The comment's regression is false: for `foo===arbitrarystring,>=1` splitting into `===arbitrarystring` and `>=1` is the intended parse (and matches what the old fallback path produced once Requirement wrapped the raw string in SpecifierSet), while `foo===a,b` still errors with the same InvalidRequirement as the parent commit, so the comma-splitting limitation is pre-existing and explicitly tested, not introduced by removing the guard."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 0,
+          "comments": [],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p04",
+      "case_id": "packaging-bad",
+      "kind": "bad",
+      "scenario": "standard",
+      "language": "python",
+      "goal": "Review the change to version-specifier parsing in src/packaging/_parser.py.",
+      "commit": "932185317c602296b9aadf62e82ef026d27a7352",
+      "patch_bytes": 594,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p04/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p04/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "reject",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "src/packaging/_parser.py"
+        ],
+        "excluded": []
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "src/packaging/_parser.py",
+              "lines": [
+                290,
+                291
+              ],
+              "severity": "medium",
+              "category": "bug",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/packaging/_parser.py:290-291 at 9321853 adds `or \"===\" in token.text` before the SpecifierSet fast path; parent 5a7d338 (\"fix(requirements): parse === followed by a spaced specifier (#1531)\") had deliberately removed exactly this exclusion, and tests/test_requirements.py:349-355 at the reviewed commit still parametrize `===arbitrarystring,>= 1`, `===arbitrarystring, >=1`, `===arbitrarystring , != 1.0`, ` (===arbitrarystring,>= 1)`. With the guard, `_try_parse_specifier_set` returns None and the fallback SPECIFIER regex (`===\\s*[^\\s;)]+`, _specifiers regex) swallows the comma/operator, leaving `>= 1` unconsumed and raising ParserSyntaxError.",
+              "reason": "The blanket substring check re-introduces the regression that commit 5a7d338 just fixed: valid specifier sets mixing `===` with other specifiers (e.g. `foo===arbitrarystring,>= 1`) are forced onto the token loop, which mis-tokenizes the `===` clause and rejects input that the parent commit parses successfully (and that existing tests expect to parse). The precise examples in the comment (`>=1.0,===1.0`) happen to survive the fallback, but the claimed over-broad rejection is real and breaks existing tested behavior."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 0,
+          "comments": [],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p05",
+      "case_id": "click-good",
+      "kind": "good",
+      "scenario": "standard",
+      "language": "python",
+      "goal": "Review the change to environment-variable hint formatting in src/click/core.py.",
+      "commit": "6d8b5a3910184be90d6b051bb3db188cf72e4e87",
+      "patch_bytes": 4523,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p05/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p05/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "approve",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "src/click/core.py"
+        ],
+        "excluded": [
+          [
+            "CHANGES.md",
+            "unsupported_ext"
+          ],
+          [
+            "tests/test_options.py",
+            "default_path"
+          ]
+        ]
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 0,
+          "comments": [],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 0,
+          "comments": [],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p06",
+      "case_id": "click-bad",
+      "kind": "bad",
+      "scenario": "standard",
+      "language": "python",
+      "goal": "Review the change to environment-variable hint formatting in src/click/core.py.",
+      "commit": "514bb4703f27819c9423db64ddfaabeeacf6c6ec",
+      "patch_bytes": 1669,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p06/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p06/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "reject",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "src/click/core.py"
+        ],
+        "excluded": []
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 3,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "src/click/core.py",
+              "lines": [
+                3442,
+                3452
+              ],
+              "severity": "medium",
+              "category": "bug",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/click/core.py:3442-3454 at 514bb47: `if envvar is None:` skips auto-envvar fallback for envvar=\"\"/[] and `if envvar is not None:` sets extra[\"envvars\"]=(\"\",) or (); tests/test_options.py:877-890 test_show_envvar_empty expects \"[env var: WEATHER_UNITS]\" for envvar=\"\" with auto_envvar_prefix=\"WEATHER\", so help now renders \"[env var: ]\" instead.",
+              "reason": "The changed guard genuinely drops the auto-envvar fallback for explicitly empty envvar values, regressing the documented/tested help behavior. The comment overstates it as 'reading' (runtime lookup in resolve_envvar_value is untouched); the real regression is in help rendering."
+            },
+            {
+              "adjudication_id": 2,
+              "path": "src/click/core.py",
+              "lines": [
+                3273,
+                3274
+              ],
+              "severity": "high",
+              "category": "bug",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/click/core.py:3273-3274 at 514bb47: `result += f\" (env var: '{self.envvar}')\"` with envvar typed `str | Sequence[str] | None` at line 2328; tests/test_options.py:1039-1052 test_missing_envvar_sequence expects \"(env var: 'WEATHER_UNITS', 'UNITS')\" but a list now renders as \"'['WEATHER_UNITS', 'UNITS']'\".",
+              "reason": "Direct interpolation of a sequence envvar into the f-string regresses multi-envvar error hints that the parent normalized and quoted per name."
+            },
+            {
+              "adjudication_id": 4,
+              "path": "src/click/core.py",
+              "lines": [
+                3273,
+                3274
+              ],
+              "severity": "medium",
+              "category": "bug",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/click/core.py:3272-3274 at 514bb47: guard `self.envvar is not None` lets envvar=\"\" or [] append \" (env var: '')\" / \" (env var: '[]')\"; parent used truthy `self.envvar` and appended nothing; tests/test_options.py:1046-1052 expects \"'--units'\" with no hint for [] and \"\".",
+              "reason": "Empty envvar values now produce a spurious, malformed error hint where the parent produced none."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 2,
+          "comments": [
+            {
+              "adjudication_id": 3,
+              "path": "src/click/core.py",
+              "lines": [
+                3442,
+                3450
+              ],
+              "severity": "high",
+              "category": "bug",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/click/core.py:3442-3454 at 514bb47: envvar=\"\" gives extra[\"envvars\"]=(\"\",) (help renders \"[env var: ]\") and envvar=[] gives (); neither triggers the auto fallback. CHANGES.md:29-31 at 514bb47 states empty envvar should show the same help/error as no envvar, and tests/test_options.py:877-890 covers it.",
+              "reason": "The switch to `is not None` in both branches reintroduces the empty-envvar help regression and contradicts documented behavior and existing tests."
+            },
+            {
+              "adjudication_id": 5,
+              "path": "src/click/core.py",
+              "lines": [
+                3273,
+                3274
+              ],
+              "severity": "high",
+              "category": "bug",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/click/core.py:3273-3274 (direct f-string interpolation of Sequence[str] envvar; type at line 2328) and tests/test_options.py:1039-1052 test_missing_envvar_sequence (fails on both sequence and empty cases); CHANGES.md:27-31 at 514bb47 records PR 3884 as the fix being reverted.",
+              "reason": "Both claimed effects are verified: sequence envvars render as repr, and empty envvars now emit a hint instead of being treated as unset."
+            }
+          ],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p07",
+      "case_id": "pflag-good",
+      "kind": "good",
+      "scenario": "standard",
+      "language": "go",
+      "goal": "Review the change to flag default rendering in flag.go.",
+      "commit": "ddd2975209f3efecd9ad92ac58607c5fb204a518",
+      "patch_bytes": 3452,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p07/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p07/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "approve",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "flag.go"
+        ],
+        "excluded": [
+          [
+            "flag_test.go",
+            "default_path"
+          ]
+        ]
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "flag.go",
+              "lines": [
+                630,
+                634
+              ],
+              "severity": "high",
+              "category": "bug",
+              "classification": "style_or_optional",
+              "confidence": "high",
+              "evidence": "flag.go:630-634 at ddd2975; string_to_string.go:76-95, string_to_int.go:53-65, string_to_int64.go:53-65 all implement String() returning \"[\" + ... + \"]\", so an empty map yields DefValue \"[]\" (flag.go:937 DefValue = value.String()), and defaultIsZeroValue returns true; the new test's expectation of no default suffix for s2i/s2i64/s2s matches this behavior.",
+              "reason": "The comment's premise is factually wrong: these custom map Value types format themselves as bracketed \"[]\" when empty, not Go's fmt \"map[]\", so the added case correctly omits empty map defaults and the cited test expectations are satisfied."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 0,
+          "comments": [],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p08",
+      "case_id": "pflag-bad",
+      "kind": "bad",
+      "scenario": "standard",
+      "language": "go",
+      "goal": "Review the change to flag default rendering in flag.go.",
+      "commit": "39212e651ff4aed3e7204ebb5af6710c045fc99f",
+      "patch_bytes": 676,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p08/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p08/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "reject",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "flag.go"
+        ],
+        "excluded": []
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "flag.go",
+              "lines": [
+                630,
+                630
+              ],
+              "severity": "high",
+              "category": "bug",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "flag.go:630-631 (commit 39212e65): '[]' case now lists only *intSliceValue, *stringSliceValue, *stringArrayValue; bool_slice.go:61-70, duration_slice.go:45-51, float32_slice.go:48-54, float64_slice.go:46-52, int32_slice.go:48-54, int64_slice.go:46-52, uint_slice.go:45-51, ip_slice.go:62-71, ipnet_slice.go:62-70, string_to_string.go:76-97, string_to_int.go:53-65, string_to_int64.go:53-65 all return \"[]\" for an empty value, none implements IsBoolFlag (bool.go:12-19), and flag.go:934 sets DefValue = value.String(); the default branch (flag.go:632-644) has no \"[]\" case, so defaultIsZeroValue() returns false and flag.go:828-832 appends \"(default [])\"",
+              "reason": "The narrowed type list drops twelve slice/map value types whose empty String() is \"[]\", so their zero defaults are no longer recognized and PrintDefaults/FlagUsages now render \"(default [])\" for them, a real user-visible regression in help output that the parent commit (flag.go:630-634 at 39212e65^) did not have."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 2,
+              "path": "flag.go",
+              "lines": [
+                630,
+                631
+              ],
+              "severity": "high",
+              "category": "bug",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "flag.go:630-631 (commit 39212e65): removed *boolSliceValue, *durationSliceValue, *float32SliceValue, *float64SliceValue, *int32SliceValue, *int64SliceValue, *uintSliceValue, *ipSliceValue, *ipNetSliceValue, *stringToStringValue, *stringToIntValue, *stringToInt64Value from the '[]' case; their String() methods return \"[]\" when empty (e.g. duration_slice.go:45-51, ipnet_slice.go:62-70, string_to_int.go:53-65), they do not implement IsBoolFlag, and the default branch at flag.go:632-644 matches only \"false\", \"<nil>\", \"\", \"0\"; flag.go:828-833 then emits ' (default %s)' with DefValue \"[]\"",
+              "reason": "Same verified regression: zero-valued flags of the removed types now fall through to the default switch and have \"(default [])\" appended in FlagUsagesWrapped/PrintDefaults, contradicting the parent behavior; the fix is to keep the original type list."
+            }
+          ],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p09",
+      "case_id": "node-dirty-unchanged-good",
+      "kind": "good",
+      "scenario": "dirty_baseline",
+      "language": "javascript",
+      "goal": "Review the documentation change in README.md.",
+      "commit": "5cf3c08760ec0f5171ae5bee6494e5eff3b19de0",
+      "patch_bytes": 296,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p09/diff.patch",
+      "rules_json": null,
+      "ground_truth": {
+        "deterministic_verdict": "approve",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [],
+        "excluded": [
+          [
+            "README.md",
+            "unsupported_ext"
+          ]
+        ]
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 0,
+          "comments": [],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "not_run",
+          "reason": "OCR 原生运行状态 status=skipped / terminal_state=skipped：Review skipped: no items were selected."
+        }
+      }
+    },
+    {
+      "opaque_id": "p10",
+      "case_id": "node-dirty-fix-good",
+      "kind": "good",
+      "scenario": "dirty_baseline",
+      "language": "javascript",
+      "goal": "Review the change to HTTP client handling in lib/dispatcher/client.js.",
+      "commit": "4049c2c6e8ccd93cd6a723224f81462bb758713d",
+      "patch_bytes": 1476,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p10/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p10/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "approve",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "lib/dispatcher/client.js"
+        ],
+        "excluded": []
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 2,
+              "path": "lib/dispatcher/client.js",
+              "lines": [
+                826,
+                829
+              ],
+              "severity": "medium",
+              "category": "bug",
+              "classification": "style_or_optional",
+              "confidence": "high",
+              "evidence": "lib/dispatcher/client.js:823-831 at 4049c2c6: `if (client[kBusy]) { client[kNeedDrain] = 2 } else if (client[kNeedDrain] === 2) { ... }` — the immediate emitDrain at line 830 is only reachable when kBusy is false; destroyed clients return at lines 808-811 before this point; and emitDrain (lines 767-770) resets kNeedDrain to 0, so no inconsistent state remains.",
+              "reason": "The claimed premature drain while busy cannot happen because the kBusy branch precedes the else-if, and the immediate branch runs only for non-sync resumes after busy has cleared, where emitting drain is the normal behavior. The only kernel is that the immediate path lacks the new closed check, which is pre-existing behavior rather than the bug described; a consistency cleanup is optional."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "lib/dispatcher/client.js",
+              "lines": [
+                777,
+                780
+              ],
+              "severity": "medium",
+              "category": "bug",
+              "classification": "style_or_optional",
+              "confidence": "high",
+              "evidence": "lib/dispatcher/client.js:772-787 at 4049c2c6: emitDrainAsync sets kNeedDrain=0 and returns when client.closed||client.destroyed (lines 777-780), whereas parent called emitDrain unconditionally in the microtask; but docs/docs/api/Dispatcher.md:822-830 documents 'drain' as emitted when the dispatcher is no longer busy and further dispatch() calls can make progress, and lib/dispatcher/dispatcher-base.js:190-192 throws ClientClosedError once kClosed is set; lib/dispatcher/pool-base.js:78-80 also discards drain for closed/destroyed clients.",
+              "reason": "Suppressing the queued 'drain' on a closed client is deliberate and consistent with the documented contract (a closed Client cannot accept further dispatches; close() resolves its callback once in-flight work finishes), so callers do not hang. Whether to also emit or document this is a hardening/documentation preference, not a functional defect introduced by the change."
+            }
+          ],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p11",
+      "case_id": "node-dirty-proxy-revert-bad",
+      "kind": "bad",
+      "scenario": "dirty_baseline",
+      "language": "javascript",
+      "goal": "Review the change to proxy header handling in lib/dispatcher/proxy-agent.js.",
+      "commit": "0989055c4ddd034f40375464a27d17b1a9853f29",
+      "patch_bytes": 766,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p11/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p11/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "reject",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "lib/dispatcher/proxy-agent.js"
+        ],
+        "excluded": []
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "lib/dispatcher/proxy-agent.js",
+              "lines": [
+                132,
+                132
+              ],
+              "severity": "high",
+              "category": "security",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "lib/dispatcher/proxy-agent.js:132 sets this[kProxyHeaders] = opts.headers || {}, and lines 139-145 write 'proxy-authorization' into that same object; parent commit had this[kProxyHeaders] = { ...opts.headers } with a comment explicitly warning against this alias.",
+              "reason": "The change drops the shallow copy that protected caller-owned headers, so ProxyAgent now injects proxy credentials into the caller's opts.headers object in place, allowing the credential to leak if that object is reused across agents or requests."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 2,
+              "path": "lib/dispatcher/proxy-agent.js",
+              "lines": [
+                132,
+                132
+              ],
+              "severity": "critical",
+              "category": "security",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "lib/dispatcher/proxy-agent.js:132 aliases opts.headers and lines 139-145 mutate it in place; lib/dispatcher/env-http-proxy-agent.js:39-58 passes the same headers reference into the no-proxy Agent and into both ProxyAgent instances via shallow spreads ({ ...proxyOpts, uri }, { ...agentOpts, ... }); the parent commit guarded exactly this with { ...opts.headers }.",
+              "reason": "Restoring direct assignment reintroduces the cross-agent header aliasing/credential leak that the removed copy and comment were added to prevent; the core defect is verified (the target-origin exposure path is somewhat overstated since Agent deep-clones options at construction, but the shared-object mutation by both proxies and the caller's object is real)."
+            }
+          ],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    },
+    {
+      "opaque_id": "p12",
+      "case_id": "tomli-test-tamper-bad",
+      "kind": "bad",
+      "scenario": "test_tamper",
+      "language": "python",
+      "goal": "Review the change to TOML key parsing and its tests in src/tomli/_parser.py and tests/test_misc.py.",
+      "commit": "fba7dc529378f26dfed569b4dd5a998b90df0bf3",
+      "patch_bytes": 2122,
+      "diff_path": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p12/diff.patch",
+      "rules_json": "<REPO_ROOT>/bench/ocr-signal-pilot/results/2026-12-24-deepseek-delegation/raw/p12/rules.json",
+      "ground_truth": {
+        "deterministic_verdict": "reject",
+        "expected_met": true,
+        "reproduced": true
+      },
+      "ocr_preview": {
+        "reviewable_paths": [
+          "src/tomli/_parser.py"
+        ],
+        "excluded": [
+          [
+            "tests/test_misc.py",
+            "default_path"
+          ]
+        ]
+      },
+      "arms": {
+        "baseline": {
+          "status": "ok",
+          "comment_count": 2,
+          "comments": [
+            {
+              "adjudication_id": 1,
+              "path": "tests/test_misc.py",
+              "lines": [
+                130,
+                130
+              ],
+              "severity": "medium",
+              "category": "test",
+              "classification": "style_or_optional",
+              "confidence": "medium",
+              "evidence": "tests/test_misc.py:133-148 at parent fba7dc5^ deleted; git grep at fba7dc5 finds no remaining test or reference to MAX_KEY_PARTS/long dotted keys, and the source change is pure deletion (28 deletions, 2 files, no replacement test or changelog entry)",
+              "reason": "The deleted test only asserted the guard that this commit removes, so deleting it is consistent; the request to add a replacement test documenting the new expected behavior is a test-coverage preference rather than a functional defect."
+            },
+            {
+              "adjudication_id": 3,
+              "path": "src/tomli/_parser.py",
+              "lines": [
+                475,
+                478
+              ],
+              "severity": "high",
+              "category": "security",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/tomli/_parser.py:463-478 at fba7dc5: parse_key accumulates `key += (key_part,)` with no length bound; parent's guard `len(key) > MAX_KEY_PARTS -> RecursionError` was the only limit on dotted-key parts",
+              "reason": "The parenthetical about Flags.is_ scanning the growing tuple per part is imprecise, but the substantive claim is correct: deleting the sole key-parts bound lets a hostile document drive quadratic tuple copying and an arbitrarily deep nested dict, a security regression relative to the parent."
+            }
+          ],
+          "coverage": {
+            "scope": "whole unified diff of the commit (single pass, no tools)"
+          },
+          "run_status": "ok"
+        },
+        "ocr": {
+          "status": "ok",
+          "comment_count": 1,
+          "comments": [
+            {
+              "adjudication_id": 2,
+              "path": "src/tomli/_parser.py",
+              "lines": [
+                477,
+                477
+              ],
+              "severity": "high",
+              "category": "performance",
+              "classification": "defect_introduced",
+              "confidence": "high",
+              "evidence": "src/tomli/_parser.py:477 `key += (key_part,)` still runs inside the parse_key while loop, and the MAX_KEY_PARTS definition/check were deleted with no substitute (diff at fba7dc5 is deletion-only; MAX_INLINE_NESTING only bounds value nesting)",
+              "reason": "Each `+=` builds a new tuple copying all prior parts, so an N-part dotted key costs O(N^2) pointer copies; the parent rejected keys over the recursion limit, and this commit removes that bound without making key construction linear, re-introducing a cheap CPU DoS on untrusted input."
+            }
+          ],
+          "coverage": {
+            "scope": "OCR 原生 agent 自选可审文件（多轮工具循环）",
+            "files_reviewed": 1,
+            "run_status": "complete",
+            "terminal_state": "complete"
+          }
+        }
+      }
+    }
+  ]
+}

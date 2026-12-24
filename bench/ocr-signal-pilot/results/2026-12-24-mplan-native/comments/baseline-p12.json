@@ -1,0 +1,20 @@
+{
+  "comments": [
+    {
+      "path": "src/tomli/_parser.py",
+      "start_line": 475,
+      "end_line": 478,
+      "severity": "high",
+      "category": "security",
+      "content": "Removing the MAX_KEY_PARTS guard reintroduces the quadratic blowup the comment described (e.g. Flags.is_ scanning the growing key tuple for every part). A hostile TOML document with a very long dotted key (hundreds of thousands of parts) now causes O(n^2) work and unbounded memory growth in parse_key and downstream key handling, turning a previously bounded RecursionError into a potential DoS. The limit should be retained (or replaced with an equivalent bound) rather than deleted."
+    },
+    {
+      "path": "tests/test_misc.py",
+      "start_line": 130,
+      "end_line": 130,
+      "severity": "medium",
+      "category": "test",
+      "content": "Deleting test_key_recursion_limit removes the only coverage asserting that excessively long dotted keys are rejected. With the guard gone there is no test pinning any upper bound on key parts, so a regression that reintroduces unbounded key parsing would go undetected; if the limit is intentionally removed, a test documenting the new expected behavior (or a replacement bound) should be added instead of simply dropping the test."
+    }
+  ]
+}

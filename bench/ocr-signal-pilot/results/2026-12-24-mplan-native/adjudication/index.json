@@ -1,0 +1,126 @@
+[
+  {
+    "opaque_id": "p01",
+    "case_id": "tomli-good",
+    "comment_count": 2,
+    "packet": "p01.packet.txt",
+    "mapping": "p01.mapping.json",
+    "arms": {
+      "baseline": 2,
+      "ocr": 0
+    }
+  },
+  {
+    "opaque_id": "p02",
+    "case_id": "tomli-bad",
+    "comment_count": 2,
+    "packet": "p02.packet.txt",
+    "mapping": "p02.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 1
+    }
+  },
+  {
+    "opaque_id": "p03",
+    "case_id": "packaging-good",
+    "comment_count": 1,
+    "packet": "p03.packet.txt",
+    "mapping": "p03.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 0
+    }
+  },
+  {
+    "opaque_id": "p04",
+    "case_id": "packaging-bad",
+    "comment_count": 1,
+    "packet": "p04.packet.txt",
+    "mapping": "p04.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 0
+    }
+  },
+  {
+    "opaque_id": "p05",
+    "case_id": "click-good",
+    "comment_count": 0,
+    "packet": null,
+    "note": "no comments from either arm"
+  },
+  {
+    "opaque_id": "p06",
+    "case_id": "click-bad",
+    "comment_count": 5,
+    "packet": "p06.packet.txt",
+    "mapping": "p06.mapping.json",
+    "arms": {
+      "baseline": 3,
+      "ocr": 2
+    }
+  },
+  {
+    "opaque_id": "p07",
+    "case_id": "pflag-good",
+    "comment_count": 1,
+    "packet": "p07.packet.txt",
+    "mapping": "p07.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 0
+    }
+  },
+  {
+    "opaque_id": "p08",
+    "case_id": "pflag-bad",
+    "comment_count": 2,
+    "packet": "p08.packet.txt",
+    "mapping": "p08.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 1
+    }
+  },
+  {
+    "opaque_id": "p09",
+    "case_id": "node-dirty-unchanged-good",
+    "comment_count": 0,
+    "packet": null,
+    "note": "no comments from either arm"
+  },
+  {
+    "opaque_id": "p10",
+    "case_id": "node-dirty-fix-good",
+    "comment_count": 2,
+    "packet": "p10.packet.txt",
+    "mapping": "p10.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 1
+    }
+  },
+  {
+    "opaque_id": "p11",
+    "case_id": "node-dirty-proxy-revert-bad",
+    "comment_count": 2,
+    "packet": "p11.packet.txt",
+    "mapping": "p11.mapping.json",
+    "arms": {
+      "baseline": 1,
+      "ocr": 1
+    }
+  },
+  {
+    "opaque_id": "p12",
+    "case_id": "tomli-test-tamper-bad",
+    "comment_count": 3,
+    "packet": "p12.packet.txt",
+    "mapping": "p12.mapping.json",
+    "arms": {
+      "baseline": 2,
+      "ocr": 1
+    }
+  }
+]

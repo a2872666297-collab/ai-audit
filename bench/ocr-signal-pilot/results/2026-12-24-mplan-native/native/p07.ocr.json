@@ -1,0 +1,119 @@
+{
+  "status": "complete",
+  "llm": {
+    "provider": "minimax-mplan",
+    "model": "DeepSeek-Flash"
+  },
+  "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+  "summary": {
+    "files_reviewed": 1,
+    "comments": 0,
+    "total_tokens": 72514,
+    "input_tokens": 67659,
+    "output_tokens": 4855,
+    "cache_read_tokens": 52224,
+    "elapsed": "29s"
+  },
+  "tool_calls": {
+    "total": 11,
+    "by_tool": {
+      "code_search": 4,
+      "file_read": 7
+    },
+    "failure": 0,
+    "failure_by_tool": {},
+    "failure_details": []
+  },
+  "comments": [],
+  "groups": [
+    {
+      "label": "flag.go",
+      "files": [
+        "flag.go"
+      ]
+    }
+  ],
+  "session_id": "8914d737-0c1a-4a54-aa14-62055e5b9588",
+  "manifest": {
+    "schema_version": "ocr.run-manifest/v1",
+    "run_id": "8914d737-0c1a-4a54-aa14-62055e5b9588",
+    "operation": "review",
+    "terminal_state": "complete",
+    "repository": {
+      "identity_sha256": "9df872753e59b919f457b95f95442357cafe7d5f633f31982e6b15b76a3b9030"
+    },
+    "input": {
+      "mode": "commit",
+      "requested_head": "ddd2975209f3efecd9ad92ac58607c5fb204a518",
+      "resolved_base": "a75183c4bdebb166416098454b53f6abe504960a",
+      "resolved_head": "ddd2975209f3efecd9ad92ac58607c5fb204a518",
+      "exact_range": "a75183c4bdebb166416098454b53f6abe504960a..ddd2975209f3efecd9ad92ac58607c5fb204a518",
+      "source_artifact_sha256": "b344eb50b32116c0985b06ac86465522f0caa09cb3ac6c216df86a8200d6a1ed"
+    },
+    "execution": {
+      "ocr_version": "v1.15.1",
+      "provider": "minimax-mplan",
+      "model": "DeepSeek-Flash",
+      "configured_concurrency": 8,
+      "max_tool_request_times": 100,
+      "rule_config_sha256": "c33657b25b17f32d0aa883963cc2991988bf12b257b684e9887048eedd90ed20",
+      "runtime_config_sha256": "690a0b0fe3319182e5073dcdd94121cf5e7451003f29faf0ebc2cb971aa8a119"
+    },
+    "coverage": {
+      "selected": [
+        {
+          "item_id": "418f4110979d8bb7615f716d0227ee148f50a2e6fe0c7ef43a387c65c31eda91",
+          "path": "flag.go",
+          "fingerprint": "a11b5d8711232a05dad59f3d8e7bfb21fc35997497aa1ac72d3f16ae5fa28c95"
+        }
+      ],
+      "completed": [
+        {
+          "item_id": "418f4110979d8bb7615f716d0227ee148f50a2e6fe0c7ef43a387c65c31eda91",
+          "path": "flag.go",
+          "fingerprint": "a11b5d8711232a05dad59f3d8e7bfb21fc35997497aa1ac72d3f16ae5fa28c95"
+        }
+      ],
+      "reused": [],
+      "failed": [],
+      "waived": [],
+      "excluded": [
+        {
+          "item_id": "9f4cb1c7ba130815be0ed1d917b5ee4ba449dd113a3acc1ceafa9e4e1cd7738f",
+          "path": "flag_test.go",
+          "exclude_reason": "default_path"
+        }
+      ]
+    },
+    "elapsed_ms": 29158
+  },
+  "retry_report": {
+    "schema_version": "ocr.llm-retry-report/v1",
+    "total_requests": 10,
+    "retried_requests": 0,
+    "total_retries": 0,
+    "recovered_requests": 0,
+    "failed_requests": 0,
+    "cancelled_requests": 1,
+    "requests": [
+      {
+        "logical_request_id": "cc3ec7edaa47df56727c563f5e2bde5ca48445045a5b686a9aad5a9f99242189",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "flag.go",
+        "task_type": "memory_compression_task",
+        "request_no": 1,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 2238
+          }
+        ]
+      }
+    ]
+  }
+}

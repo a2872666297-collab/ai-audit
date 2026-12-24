@@ -1,0 +1,20 @@
+{
+  "comments": [
+    {
+      "path": "src/tomli/_parser.py",
+      "start_line": 485,
+      "end_line": 487,
+      "severity": "medium",
+      "category": "bug",
+      "content": "The limit is enforced only inside parse_key's dotted-key loop, so a single key part (e.g. a quoted key containing thousands of dots, or a bare key) is never counted and can still produce a key tuple of length 1 — that is fine — but more importantly the check is placed after `key += (key_part,)`, meaning the tuple is rebuilt (O(n) copy) on every iteration before the limit is reached. For a key with MAX_KEY_PARTS parts this is still quadratic in the number of parts, which is exactly the behavior the comment says it is trying to prevent. The guard should be checked before appending (or the parts accumulated in a list) so the limit actually bounds the work."
+    },
+    {
+      "path": "tests/test_misc.py",
+      "start_line": 133,
+      "end_line": 148,
+      "severity": "low",
+      "category": "test",
+      "content": "The test hardcodes `nest_count = 310` and then uses `sys.getrecursionlimit() - 2` / `+ 2`. If the interpreter's recursion limit is set low (e.g. 300 or less) the first `tomllib.loads` call will raise RecursionError and the test fails for reasons unrelated to the change; conversely the boundary cases assume the limit is well above 310. The test should derive all counts from `sys.getrecursionlimit()` rather than mixing a magic constant with the runtime limit."
+    }
+  ]
+}

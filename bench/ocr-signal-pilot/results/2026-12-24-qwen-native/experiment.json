@@ -1,0 +1,27 @@
+{
+  "schema": "experiment-meta/v1",
+  "title": "实测二：同一本地模型下，OpenCodeReview 原生模式 vs 普通一次性审查（盲评）",
+  "reviewer_model": "unsloth/Qwen4-35B-A3B (UD-IQ4_XS) via llama.cpp b13368 OpenAI-compatible endpoint",
+  "adjudicator_model": "parent-route model, fresh independent context, blind to arm (cross-model)",
+  "arm_labels": {
+    "baseline": "普通一次性审查",
+    "ocr": "OCR 原生模式"
+  },
+  "arms": {
+    "baseline": "one-shot review of the whole commit diff + neutral stated intent, no tools, same local model",
+    "ocr": "OpenCodeReview v1.15.1 NATIVE mode: OCR runs its own review agent (file selection, rules, tool loop, positioning, reflection) against the same local model"
+  },
+  "native_mode_note": "本实验测的是 OCR 原生模式（OCR 自己的 agent 流水线），不是委派模式；第一轮实验（deepseek-flash）测的是委派模式，两者不可混用。",
+  "limitations": [
+    "两臂同模型同端点，但 OCR 原生模式内部是多轮 agent（选文件、规则、工具循环、定位、反思），普通臂只有一次调用——差异是流程，不只是提示词。",
+    "样本小（12 个案例、6 个坏改动）、每案例只跑一次，没有方差估计。",
+    "裁决是 LLM 而非人工金标准；裁决要求给出 commit 处代码证据，但仍可能判错。",
+    "本机是单卡 RTX 4090 24GB，模型部分卸载到 CPU，墙钟不代表其他硬件；Token 口径也不同（OCR 自报 vs 服务端 usage）。",
+    "思考模式是否一致会影响公平性：baseline 是否关闭思考见 cost.baseline.thinking_disabled，OCR 走服务端默认。",
+    "OCR 默认排除测试文件（default_path），纯文档改动可能选中 0 个文件而无从审查。",
+    "baseline 若触到 max_tokens 上限会被记为失败并保留在结果里，不做静默丢弃。",
+    "这是本地模型上的结果，不能直接外推到 deepseek-flash 或其他模型。"
+  ],
+  "status": "aborted",
+  "aborted_note": "本地 Qwen4-35B-A3B（llama.cpp）尝试中途失败/中止，12 个案例未跑完；本目录仅作为中止过程的事实存档保留，不生成 report.json / report.md，也不参与任何效果结论。"
+}

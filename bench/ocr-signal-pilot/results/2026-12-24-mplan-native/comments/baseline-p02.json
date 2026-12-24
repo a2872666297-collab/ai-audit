@@ -1,0 +1,12 @@
+{
+  "comments": [
+    {
+      "path": "src/tomli/_parser.py",
+      "start_line": 475,
+      "end_line": 478,
+      "severity": "high",
+      "category": "security",
+      "content": "Removing the MAX_KEY_PARTS guard reintroduces unbounded key-part accumulation and the quadratic behavior the deleted comment explicitly warned about (e.g. Flags.is_ scanning the growing key tuple). A malicious or pathological document with a very long dotted key (a.b.c....) can now cause quadratic CPU/memory consumption and potential denial of service, and the RecursionError-based limit that protected against it is gone. Restore the limit or replace it with an equivalent bound."
+    }
+  ]
+}

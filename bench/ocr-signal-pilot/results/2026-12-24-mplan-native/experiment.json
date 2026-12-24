@@ -1,0 +1,25 @@
+{
+  "schema": "experiment-meta/v1",
+  "title": "实测三：同一端点同一模型（MiniMax M Plan / DeepSeek V4.1 Flash）下，OpenCodeReview 原生模式 vs 普通一次性审查（盲评）",
+  "reviewer_model": "DeepSeek-Flash (DeepSeek V4.1 Flash) via MiniMax M Plan, OpenAI-compatible https://api.minimax.cn/v1",
+  "adjudicator_model": "parent-route model, fresh independent context, blind to arm (cross-model)",
+  "arm_labels": {
+    "baseline": "普通一次性审查",
+    "ocr": "OCR 原生模式"
+  },
+  "arms": {
+    "baseline": "one-shot review of the whole commit diff + neutral stated intent, no tools; same endpoint/model, reasoning_effort=none (thinking disabled)",
+    "ocr": "OpenCodeReview v1.15.1 NATIVE mode: OCR runs its own review agent (file selection, rules, tool loop, positioning, reflection) against the same endpoint/model (--effort low)"
+  },
+  "native_mode_note": "本实验测的是 OCR 原生模式（OCR 自己的 agent 流水线），不是委派模式；第一轮实验（deepseek-flash 委派）与本轮不可混用。",
+  "limitations": [
+    "两臂同模型同端点，但 OCR 原生模式内部是多轮 agent（选文件、规则、工具循环、定位、反思），普通臂只有一次调用——差异是流程，不只是提示词。",
+    "思考设置不完全对等：普通臂 reasoning_effort=none（关闭思考，4096 上下文下 2 秒级）；OCR 以 --effort low 运行、由 OCR 自己决定每步的思考与工具调用。",
+    "样本小（12 个案例、6 个坏改动）、每案例只跑一次，没有方差估计。",
+    "裁决是 LLM 而非人工金标准；裁决要求给出 commit 处代码证据，但仍可能判错。",
+    "Token 口径不同：OCR 自报 total_tokens（含内部多轮输入/缓存/输出），普通臂为网关返回 usage；墙钟是同一台机器实测，受网络影响。",
+    "OCR 默认排除测试文件（default_path），纯文档改动可能选中 0 个文件而无从审查。",
+    "普通臂触到 max_tokens 上限或输出非 JSON 会被记为失败并保留在结果里，不做静默丢弃。",
+    "这是 DeepSeek-Flash 一个模型、MiniMax M Plan 网关上的结果，不能直接外推到其他模型或第一轮的 deepseek-flash 委派数据。"
+  ]
+}

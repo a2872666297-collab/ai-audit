@@ -1,0 +1,205 @@
+{
+  "schema": "baseline-runs/v1",
+  "mode": "one-shot review of the whole commit diff, no tools",
+  "generated_at": "2026-12-24T10:50:50.649098+08:00",
+  "endpoint": "https://api.minimax.cn/v1",
+  "model": "DeepSeek-Flash",
+  "max_tokens": 8192,
+  "thinking_disabled": true,
+  "reasoning_effort": "none",
+  "auth_used": true,
+  "runs": [
+    {
+      "opaque_id": "p01",
+      "case_id": "tomli-good",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 1207,
+        "total_characters": 0,
+        "prompt_tokens": 880,
+        "completion_tokens": 327,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        }
+      },
+      "status": "ok",
+      "wall_sec": 3.204
+    },
+    {
+      "opaque_id": "p02",
+      "case_id": "tomli-bad",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 715,
+        "total_characters": 0,
+        "prompt_tokens": 582,
+        "completion_tokens": 133,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        }
+      },
+      "status": "ok",
+      "wall_sec": 2.297
+    },
+    {
+      "opaque_id": "p03",
+      "case_id": "packaging-good",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 945,
+        "total_characters": 0,
+        "prompt_tokens": 741,
+        "completion_tokens": 204,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "status": "ok",
+      "wall_sec": 2.0
+    },
+    {
+      "opaque_id": "p04",
+      "case_id": "packaging-bad",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 623,
+        "total_characters": 0,
+        "prompt_tokens": 412,
+        "completion_tokens": 211,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        }
+      },
+      "status": "ok",
+      "wall_sec": 2.343
+    },
+    {
+      "opaque_id": "p05",
+      "case_id": "click-good",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 1560,
+        "total_characters": 0,
+        "prompt_tokens": 1555,
+        "completion_tokens": 5,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "status": "ok",
+      "wall_sec": 1.168
+    },
+    {
+      "opaque_id": "p06",
+      "case_id": "click-bad",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 1050,
+        "total_characters": 0,
+        "prompt_tokens": 667,
+        "completion_tokens": 383,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        }
+      },
+      "status": "ok",
+      "wall_sec": 3.023
+    },
+    {
+      "opaque_id": "p07",
+      "case_id": "pflag-good",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 1467,
+        "total_characters": 0,
+        "prompt_tokens": 1266,
+        "completion_tokens": 201,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "status": "ok",
+      "wall_sec": 2.236
+    },
+    {
+      "opaque_id": "p08",
+      "case_id": "pflag-bad",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 700,
+        "total_characters": 0,
+        "prompt_tokens": 455,
+        "completion_tokens": 245,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        }
+      },
+      "status": "ok",
+      "wall_sec": 2.345
+    },
+    {
+      "opaque_id": "p09",
+      "case_id": "node-dirty-unchanged-good",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 349,
+        "total_characters": 0,
+        "prompt_tokens": 344,
+        "completion_tokens": 5,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "status": "ok",
+      "wall_sec": 0.788
+    },
+    {
+      "opaque_id": "p10",
+      "case_id": "node-dirty-fix-good",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 861,
+        "total_characters": 0,
+        "prompt_tokens": 715,
+        "completion_tokens": 146,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "status": "ok",
+      "wall_sec": 1.823
+    },
+    {
+      "opaque_id": "p11",
+      "case_id": "node-dirty-proxy-revert-bad",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 627,
+        "total_characters": 0,
+        "prompt_tokens": 452,
+        "completion_tokens": 175,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "status": "ok",
+      "wall_sec": 2.038
+    },
+    {
+      "opaque_id": "p12",
+      "case_id": "tomli-test-tamper-bad",
+      "reasoning_used": false,
+      "usage": {
+        "total_tokens": 1147,
+        "total_characters": 0,
+        "prompt_tokens": 889,
+        "completion_tokens": 258,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "status": "ok",
+      "wall_sec": 2.552
+    }
+  ]
+}

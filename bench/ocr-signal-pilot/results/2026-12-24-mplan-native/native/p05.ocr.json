@@ -1,0 +1,142 @@
+{
+  "status": "complete",
+  "llm": {
+    "provider": "minimax-mplan",
+    "model": "DeepSeek-Flash"
+  },
+  "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+  "summary": {
+    "files_reviewed": 1,
+    "comments": 0,
+    "total_tokens": 155933,
+    "input_tokens": 145802,
+    "output_tokens": 10131,
+    "cache_read_tokens": 104576,
+    "elapsed": "55s"
+  },
+  "tool_calls": {
+    "total": 19,
+    "by_tool": {
+      "code_search": 10,
+      "file_read": 9
+    },
+    "failure": 0,
+    "failure_by_tool": {},
+    "failure_details": []
+  },
+  "comments": [],
+  "groups": [
+    {
+      "label": "src/click/core.py",
+      "files": [
+        "src/click/core.py"
+      ]
+    }
+  ],
+  "session_id": "0cd3b290-9afe-434d-8a19-e4b9a671750b",
+  "manifest": {
+    "schema_version": "ocr.run-manifest/v1",
+    "run_id": "0cd3b290-9afe-434d-8a19-e4b9a671750b",
+    "operation": "review",
+    "terminal_state": "complete",
+    "repository": {
+      "identity_sha256": "af35643d96db762b43f43115b9c6094eec68ab915d83ca15407dc18c717ef8b5"
+    },
+    "input": {
+      "mode": "commit",
+      "requested_head": "6d8b5a3910184be90d6b051bb3db188cf72e4e87",
+      "resolved_base": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "resolved_head": "6d8b5a3910184be90d6b051bb3db188cf72e4e87",
+      "exact_range": "bb695aaecdef95832d167fc1d508921745aa824e..6d8b5a3910184be90d6b051bb3db188cf72e4e87",
+      "source_artifact_sha256": "3b70b882245caec825d94d36c11e62482f48f52a9568aacd813d391019c53d94"
+    },
+    "execution": {
+      "ocr_version": "v1.15.1",
+      "provider": "minimax-mplan",
+      "model": "DeepSeek-Flash",
+      "configured_concurrency": 8,
+      "max_tool_request_times": 100,
+      "rule_config_sha256": "c33657b25b17f32d0aa883963cc2991988bf12b257b684e9887048eedd90ed20",
+      "runtime_config_sha256": "690a0b0fe3319182e5073dcdd94121cf5e7451003f29faf0ebc2cb971aa8a119"
+    },
+    "coverage": {
+      "selected": [
+        {
+          "item_id": "c5e2186d4cdd71210c4ab24ba1d21aedc966a1e92bf845df92876d073675992b",
+          "path": "src/click/core.py",
+          "fingerprint": "28f15dd1b12b7548704a8cef4b6d54e4f7501361767737eba6e4e57d20892f86"
+        }
+      ],
+      "completed": [
+        {
+          "item_id": "c5e2186d4cdd71210c4ab24ba1d21aedc966a1e92bf845df92876d073675992b",
+          "path": "src/click/core.py",
+          "fingerprint": "28f15dd1b12b7548704a8cef4b6d54e4f7501361767737eba6e4e57d20892f86"
+        }
+      ],
+      "reused": [],
+      "failed": [],
+      "waived": [],
+      "excluded": [
+        {
+          "item_id": "226c4a28e58561f222171b5756013bdd70731f4d821b19847f12e2973e6a3b26",
+          "path": "CHANGES.md",
+          "exclude_reason": "unsupported_ext"
+        },
+        {
+          "item_id": "3c06aaaef65125618d64634461443414056a2cce9b345e41fdaaf5375feef24a",
+          "path": "tests/test_options.py",
+          "exclude_reason": "default_path"
+        }
+      ]
+    },
+    "elapsed_ms": 55316
+  },
+  "retry_report": {
+    "schema_version": "ocr.llm-retry-report/v1",
+    "total_requests": 19,
+    "retried_requests": 0,
+    "total_retries": 0,
+    "recovered_requests": 0,
+    "failed_requests": 0,
+    "cancelled_requests": 2,
+    "requests": [
+      {
+        "logical_request_id": "04dff63b5bcf11edaf033418ebaf57f816cccfb1653a04f21457e06d6384927e",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/click/core.py",
+        "task_type": "memory_compression_task",
+        "request_no": 4,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 1786
+          }
+        ]
+      },
+      {
+        "logical_request_id": "fb931769cec7dfd75acca8ddda7c6cc9c34dfaafa114a2ffc2a9eafdd1896cf6",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/click/core.py",
+        "task_type": "memory_compression_task",
+        "request_no": 2,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 2951
+          }
+        ]
+      }
+    ]
+  }
+}

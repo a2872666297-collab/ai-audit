@@ -1,0 +1,12 @@
+{
+  "comments": [
+    {
+      "path": "lib/dispatcher/proxy-agent.js",
+      "start_line": 132,
+      "end_line": 132,
+      "severity": "high",
+      "category": "security",
+      "content": "Removing the shallow copy makes `this[kProxyHeaders]` alias the caller's `opts.headers` object. The constructor subsequently mutates this object (e.g. adding `proxy-authorization` from `opts.auth`/`opts.token`), so the proxy credentials are written into the caller's shared headers object. If that object is reused across agents (as with EnvHttpProxyAgent's HTTP/HTTPS proxies) or across requests, the `proxy-authorization` header leaks to other destinations/requests, and caller-owned state is unexpectedly mutated. Restore the copy (`{ ...opts.headers }`) or otherwise avoid mutating the caller's object."
+    }
+  ]
+}

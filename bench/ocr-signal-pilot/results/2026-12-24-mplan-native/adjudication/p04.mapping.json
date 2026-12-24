@@ -1,0 +1,13 @@
+[
+  {
+    "id": 1,
+    "arm": "baseline",
+    "original_path": "src/packaging/_parser.py",
+    "original_lines": [
+      290,
+      291
+    ],
+    "severity": "medium",
+    "category": "bug"
+  }
+]

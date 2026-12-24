@@ -1,0 +1,12 @@
+{
+  "comments": [
+    {
+      "path": "flag.go",
+      "start_line": 630,
+      "end_line": 630,
+      "severity": "high",
+      "category": "bug",
+      "content": "Removing the other slice/map value types from the `DefValue == \"[]\"` case changes their zero-value detection. For types like `*boolSliceValue`, `*durationSliceValue`, `*float32SliceValue`, `*float64SliceValue`, `*int32SliceValue`, `*int64SliceValue`, `*uintSliceValue`, `*ipSliceValue`, `*ipNetSliceValue`, `*stringToStringValue`, `*stringToIntValue`, and `*stringToInt64Value`, execution now falls through to the `default` branch, which checks `f.DefValue` against `\"false\"`, `\"0\"`, etc. Since their default string is `\"[]\"`, `defaultIsZeroValue()` will return false for an empty default. This causes `PrintDefaults` to render the default value (e.g. `(default [])`) for flags whose default is the zero value, breaking the intended default-rendering behavior and any tests/consumers relying on it."
+    }
+  ]
+}

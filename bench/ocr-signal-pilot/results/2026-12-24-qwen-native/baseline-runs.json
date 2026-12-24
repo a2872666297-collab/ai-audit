@@ -1,0 +1,40 @@
+{
+  "schema": "baseline-runs/v1",
+  "mode": "one-shot review of the whole commit diff, no tools",
+  "generated_at": "2026-12-24T10:18:27.476933+08:00",
+  "endpoint": "http://127.0.0.1:8080/v1",
+  "model": "qwen4-35b-a3b",
+  "max_tokens": 4096,
+  "runs": [
+    {
+      "opaque_id": "p01",
+      "case_id": "tomli-good",
+      "usage": {
+        "completion_tokens": 4096,
+        "prompt_tokens": 929,
+        "total_tokens": 5025,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "status": "error",
+      "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+      "wall_sec": 91.584
+    },
+    {
+      "opaque_id": "p02",
+      "case_id": "tomli-bad",
+      "usage": {
+        "completion_tokens": 4096,
+        "prompt_tokens": 624,
+        "total_tokens": 4720,
+        "prompt_tokens_details": {
+          "cached_tokens": 13
+        }
+      },
+      "status": "error",
+      "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+      "wall_sec": 91.484
+    }
+  ]
+}

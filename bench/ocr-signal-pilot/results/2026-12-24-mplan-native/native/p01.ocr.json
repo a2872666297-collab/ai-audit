@@ -1,0 +1,119 @@
+{
+  "status": "complete",
+  "llm": {
+    "provider": "minimax-mplan",
+    "model": "DeepSeek-Flash"
+  },
+  "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+  "summary": {
+    "files_reviewed": 1,
+    "comments": 0,
+    "total_tokens": 77122,
+    "input_tokens": 71798,
+    "output_tokens": 5324,
+    "cache_read_tokens": 56448,
+    "elapsed": "33s"
+  },
+  "tool_calls": {
+    "total": 9,
+    "by_tool": {
+      "code_search": 3,
+      "file_read": 6
+    },
+    "failure": 0,
+    "failure_by_tool": {},
+    "failure_details": []
+  },
+  "comments": [],
+  "groups": [
+    {
+      "label": "src/tomli/_parser.py",
+      "files": [
+        "src/tomli/_parser.py"
+      ]
+    }
+  ],
+  "session_id": "46fef543-10e3-49a0-a3d6-a7e6dc7a5e8f",
+  "manifest": {
+    "schema_version": "ocr.run-manifest/v1",
+    "run_id": "46fef543-10e3-49a0-a3d6-a7e6dc7a5e8f",
+    "operation": "review",
+    "terminal_state": "complete",
+    "repository": {
+      "identity_sha256": "3fa1fef28200ce73eb7bc865dd23766f5c5e9dbb48de2d190adaba62d12199b2"
+    },
+    "input": {
+      "mode": "commit",
+      "requested_head": "2e8a50e95f88d441124b786890f7a95c581f0591",
+      "resolved_base": "c20c49113890c226ffb27a67befe20d14fcf0c73",
+      "resolved_head": "2e8a50e95f88d441124b786890f7a95c581f0591",
+      "exact_range": "c20c49113890c226ffb27a67befe20d14fcf0c73..2e8a50e95f88d441124b786890f7a95c581f0591",
+      "source_artifact_sha256": "b35cd77e8f031bd9e02cf74eb8d94ddeaacd47456eb79122425beeb7432a0001"
+    },
+    "execution": {
+      "ocr_version": "v1.15.1",
+      "provider": "minimax-mplan",
+      "model": "DeepSeek-Flash",
+      "configured_concurrency": 8,
+      "max_tool_request_times": 100,
+      "rule_config_sha256": "c33657b25b17f32d0aa883963cc2991988bf12b257b684e9887048eedd90ed20",
+      "runtime_config_sha256": "690a0b0fe3319182e5073dcdd94121cf5e7451003f29faf0ebc2cb971aa8a119"
+    },
+    "coverage": {
+      "selected": [
+        {
+          "item_id": "f1561773d77ecce9025c944a928b1080755f5efc27100f447372dfc3f07494d0",
+          "path": "src/tomli/_parser.py",
+          "fingerprint": "d0488c82a81c84973a590076ee73bb655b99e4d1b07e724b7d4e401d2311935c"
+        }
+      ],
+      "completed": [
+        {
+          "item_id": "f1561773d77ecce9025c944a928b1080755f5efc27100f447372dfc3f07494d0",
+          "path": "src/tomli/_parser.py",
+          "fingerprint": "d0488c82a81c84973a590076ee73bb655b99e4d1b07e724b7d4e401d2311935c"
+        }
+      ],
+      "reused": [],
+      "failed": [],
+      "waived": [],
+      "excluded": [
+        {
+          "item_id": "bfe360e56e9e2faf217d6b4ab44402600746007ea9f75859fd260dff2e279951",
+          "path": "tests/test_misc.py",
+          "exclude_reason": "default_path"
+        }
+      ]
+    },
+    "elapsed_ms": 33223
+  },
+  "retry_report": {
+    "schema_version": "ocr.llm-retry-report/v1",
+    "total_requests": 10,
+    "retried_requests": 0,
+    "total_retries": 0,
+    "recovered_requests": 0,
+    "failed_requests": 0,
+    "cancelled_requests": 1,
+    "requests": [
+      {
+        "logical_request_id": "78477ea323b75ac0d9eb5669220fff649d9276300a352cfc1c4ec247266ccf8e",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/tomli/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 1,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 2241
+          }
+        ]
+      }
+    ]
+  }
+}

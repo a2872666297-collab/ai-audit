@@ -1,0 +1,180 @@
+{
+  "status": "complete",
+  "llm": {
+    "provider": "minimax-mplan",
+    "model": "DeepSeek-Flash"
+  },
+  "message": "Review complete: 0 finding(s) across 1 selected item(s).",
+  "summary": {
+    "files_reviewed": 1,
+    "comments": 0,
+    "total_tokens": 229761,
+    "input_tokens": 211772,
+    "output_tokens": 17989,
+    "cache_read_tokens": 143104,
+    "elapsed": "1m57s"
+  },
+  "tool_calls": {
+    "total": 30,
+    "by_tool": {
+      "code_search": 11,
+      "file_read": 19
+    },
+    "failure": 0,
+    "failure_by_tool": {},
+    "failure_details": []
+  },
+  "comments": [],
+  "groups": [
+    {
+      "label": "src/packaging/_parser.py",
+      "files": [
+        "src/packaging/_parser.py"
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "file": "src/packaging/_parser.py",
+      "message": "reached the aggregate token budget before finishing; the grace round completed the task",
+      "type": "review_limit_reached"
+    }
+  ],
+  "session_id": "d0689487-b584-4c2d-80c7-2366e772bb14",
+  "manifest": {
+    "schema_version": "ocr.run-manifest/v1",
+    "run_id": "d0689487-b584-4c2d-80c7-2366e772bb14",
+    "operation": "review",
+    "terminal_state": "complete",
+    "repository": {
+      "identity_sha256": "b3b979f8e3f9b9eea32a170eac391222e3293357214ccbfc9e3baadef067b1d1"
+    },
+    "input": {
+      "mode": "commit",
+      "requested_head": "f635b3cdd4d424aeba8a06eab2320fb967e1614d",
+      "resolved_base": "a00861f4cb12f5705a95e277862cdcd7387abfde",
+      "resolved_head": "f635b3cdd4d424aeba8a06eab2320fb967e1614d",
+      "exact_range": "a00861f4cb12f5705a95e277862cdcd7387abfde..f635b3cdd4d424aeba8a06eab2320fb967e1614d",
+      "source_artifact_sha256": "bed1a46140f99dceb3886e56c2c1b70ac799943df65b105b21fe835e39ab8caa"
+    },
+    "execution": {
+      "ocr_version": "v1.15.1",
+      "provider": "minimax-mplan",
+      "model": "DeepSeek-Flash",
+      "configured_concurrency": 8,
+      "max_tool_request_times": 100,
+      "rule_config_sha256": "c33657b25b17f32d0aa883963cc2991988bf12b257b684e9887048eedd90ed20",
+      "runtime_config_sha256": "690a0b0fe3319182e5073dcdd94121cf5e7451003f29faf0ebc2cb971aa8a119"
+    },
+    "coverage": {
+      "selected": [
+        {
+          "item_id": "6ae0bf1d239bcd9419507f4414e9d75b86363e3316edbd6b5648578aafcc5a27",
+          "path": "src/packaging/_parser.py",
+          "fingerprint": "890aae40b1df38bf19523b02baf8c475081f2db488b3eb1ac936a6bc855f5851"
+        }
+      ],
+      "completed": [
+        {
+          "item_id": "6ae0bf1d239bcd9419507f4414e9d75b86363e3316edbd6b5648578aafcc5a27",
+          "path": "src/packaging/_parser.py",
+          "fingerprint": "890aae40b1df38bf19523b02baf8c475081f2db488b3eb1ac936a6bc855f5851"
+        }
+      ],
+      "reused": [],
+      "failed": [],
+      "waived": [],
+      "excluded": [
+        {
+          "item_id": "5c1e5e2dac49b5d7b7c70871fcb767cb3ee938c03615f466b53df7a3f06e8059",
+          "path": "tests/test_requirements.py",
+          "exclude_reason": "default_path"
+        }
+      ]
+    },
+    "elapsed_ms": 117055
+  },
+  "retry_report": {
+    "schema_version": "ocr.llm-retry-report/v1",
+    "total_requests": 29,
+    "retried_requests": 0,
+    "total_retries": 0,
+    "recovered_requests": 0,
+    "failed_requests": 0,
+    "cancelled_requests": 4,
+    "requests": [
+      {
+        "logical_request_id": "14000e9e7e7e15c8c85742af47ffbe3f50b8c4f8425435c00e8c3ab066c2e772",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/packaging/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 1,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 6429
+          }
+        ]
+      },
+      {
+        "logical_request_id": "5e28e8a3e90c31eec6d0f751406cb4036ffbe3042d648d4b559a771d196b1105",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/packaging/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 4,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 1795
+          }
+        ]
+      },
+      {
+        "logical_request_id": "77c8b5ff4562a2a26c42f0c9a42abd67a8bf54da916729d308c2433d673466c4",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/packaging/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 6,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 6232
+          }
+        ]
+      },
+      {
+        "logical_request_id": "8b2577334348d539f1da9e6bf32e37f6ad1f78c62447abd72c12345d0cf3e5da",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/packaging/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 8,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 2026
+          }
+        ]
+      }
+    ]
+  }
+}

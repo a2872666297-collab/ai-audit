@@ -11,6 +11,7 @@ good/bad label. Verdicts are then stored as `<opaque>.verdicts.json` for `score.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import random
 from pathlib import Path
@@ -48,6 +49,15 @@ Use exactly one verdict per comment id. `defect_introduced` means the change its
 
 
 def main() -> int:
+    global RESULTS, MANIFEST, COMMENTS, PACKETS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--results", default=str(RESULTS),
+                    help="experiment directory containing manifest.json and comments/")
+    args = ap.parse_args()
+    RESULTS = Path(args.results).resolve()
+    MANIFEST = RESULTS / "manifest.json"
+    COMMENTS = RESULTS / "comments"
+    PACKETS = RESULTS / "adjudication"
     m = json.loads(MANIFEST.read_text(encoding="utf-8"))
     PACKETS.mkdir(parents=True, exist_ok=True)
     index = []
@@ -59,6 +69,8 @@ def main() -> int:
             if not p.is_file():
                 continue
             data = json.loads(p.read_text(encoding="utf-8"))
+            if data.get("status") in ("not_run", "error"):
+                continue  # 未审成/调用失败的案例不进入裁决包，也不伪装成 0 评论
             for cm in data.get("comments") or []:
                 items.append({"arm": arm, "comment": cm})
         if not items:
@@ -88,8 +100,9 @@ def main() -> int:
         pf.write_text(packet, encoding="utf-8")
         (PACKETS / f"{oid}.mapping.json").write_text(
             json.dumps(mapping, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        # index 只写相对文件名（相对 adjudication/），避免把本机绝对路径写进发布产物
         index.append({"opaque_id": oid, "case_id": c["case_id"], "comment_count": len(items),
-                      "packet": str(pf), "mapping": str(PACKETS / f"{oid}.mapping.json"),
+                      "packet": f"{oid}.packet.txt", "mapping": f"{oid}.mapping.json",
                       "arms": {a: sum(1 for i in items if i["arm"] == a) for a in ("baseline", "ocr")}})
         print(oid, c["case_id"], "comments:", len(items), index[-1]["arms"])
     (PACKETS / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

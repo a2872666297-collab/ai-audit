@@ -143,5 +143,240 @@ class PublishedPilotTests(unittest.TestCase):
         self.assertIn("0 reviewable files", arm["reason"])
 
 
+NATIVE_RESULTS = PILOT / "results" / "2026-12-24-mplan-native"
+QWEN_RESULTS = PILOT / "results" / "2026-12-24-qwen-native"
+NATIVE_SCORE = PILOT / "run" / "score_native_experiment.py"
+
+
+def _load_native_score_module():
+    spec = importlib.util.spec_from_file_location("ocr_pilot_native_score", NATIVE_SCORE)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class NativeExperimentPublishedTests(unittest.TestCase):
+    def setUp(self):
+        self.results = NATIVE_RESULTS
+        self.report = json.loads((self.results / "report.json").read_text(encoding="utf-8"))
+
+    def test_stored_report_and_md_recompute_exactly_from_disk(self):
+        mod = _load_native_score_module()
+        recomputed = mod.build_report(self.results)
+        self.assertEqual(json.loads(json.dumps(recomputed, ensure_ascii=False)), self.report,
+                         "report.json 必须能由落盘原始记录复算一致")
+        self.assertEqual(mod.render_md(recomputed) + "\n",
+                         (self.results / "report.md").read_text(encoding="utf-8"),
+                         "report.md 必须与生成器输出逐字一致")
+
+    def test_skipped_native_case_is_not_run_not_zero_comment_success(self):
+        case = next(c for c in self.report["cases"] if c["case_id"] == "node-dirty-unchanged-good")
+        self.assertEqual(case["ocr_preview"]["reviewable_paths"], [])
+        self.assertEqual(case["arms"]["ocr"]["status"], "not_run")
+        self.assertIn("skipped", case["arms"]["ocr"]["reason"])
+        self.assertEqual(self.report["aggregate"]["ocr"]["cases_not_run"], 1)
+        self.assertEqual(self.report["aggregate"]["baseline"]["cases_not_run"], 0)
+        self.assertIn("未运行（OCR 无可审目标）", (self.results / "report.md").read_text(encoding="utf-8"))
+
+    def test_adjudication_one_to_one_for_ok_arms_and_unadjudicated_zero(self):
+        for c in self.report["cases"]:
+            oid = c["opaque_id"]
+            mapping_path = self.results / "adjudication" / f"{oid}.mapping.json"
+            mp_exists = mapping_path.is_file()
+            reported_comments = sum(len(c["arms"][arm].get("comments") or []) for arm in ("baseline", "ocr")
+                                    if c["arms"][arm].get("status") == "ok")
+            if reported_comments == 0:
+                self.assertFalse(mp_exists, f"{oid} 无计入评论不应有裁决包")
+                continue
+            mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
+            verdicts = json.loads((self.results / "adjudication" / f"{oid}.verdicts.json").read_text(encoding="utf-8"))["verdicts"]
+            self.assertEqual(len(mapping), reported_comments, oid)
+            self.assertEqual({m["id"] for m in mapping}, {v["id"] for v in verdicts}, oid)
+            for arm in ("baseline", "ocr"):
+                if c["arms"][arm]["status"] == "ok":
+                    self.assertEqual(len(c["arms"][arm]["comments"]), sum(1 for m in mapping if m["arm"] == arm))
+        for arm in ("baseline", "ocr"):
+            self.assertEqual(self.report["aggregate"][arm]["unadjudicated"], 0)
+
+    def test_cost_totals_match_run_records_and_no_delegation_fields_leak(self):
+        cost = self.report["cost"]
+        self.assertTrue(cost["measured"])
+        nr = json.loads((self.results / "native-runs.json").read_text(encoding="utf-8"))["runs"]
+        br = json.loads((self.results / "baseline-runs.json").read_text(encoding="utf-8"))["runs"]
+        self.assertEqual(len(nr), 12)
+        self.assertEqual(len(br), 12)
+        self.assertEqual(cost["native"]["totals"]["total_tokens"], sum(r["summary"]["total_tokens"] for r in nr))
+        self.assertEqual(cost["baseline"]["totals"]["total_tokens"], sum(r["usage"]["total_tokens"] for r in br))
+        self.assertEqual(cost["native"]["totals"]["total_tokens"], 1429033)
+        self.assertEqual(cost["baseline"]["totals"]["total_tokens"], 11251)
+        self.assertEqual(cost["status_counts"]["native"].get("skipped"), 1)
+        self.assertTrue(self.report["input_sizes"]["measured"], self.report["input_sizes"])
+        self.assertEqual(self.report["input_sizes"]["baseline_missing_files"], [])
+        self.assertEqual(self.report["context_evidence"]["missing_diff_files"], [])
+        # 委派专属口径不得出现在原生报告里
+        self.assertNotIn("ocr_fixed_input_bytes", json.dumps(self.report["input_sizes"]))
+        self.assertNotIn("rules_files_read", self.report["context_evidence"])
+
+    def test_index_uses_relative_paths(self):
+        idx = json.loads((self.results / "adjudication" / "index.json").read_text(encoding="utf-8"))
+        for row in idx:
+            for k in ("packet", "mapping"):
+                v = row.get(k)
+                if v is not None:
+                    self.assertNotIn(":", v)
+                    self.assertFalse(v.startswith(("/", "\\")))
+                    self.assertTrue((self.results / "adjudication" / v).is_file(), v)
+
+    def test_runner_scripts_mark_skipped_and_errors_explicitly(self):
+        # 单测验证 runner 里标记逻辑的关键约定与源码一致（不调用真实模型/OCR）
+        src = (PILOT / "run" / "run_native_arm.py").read_text(encoding="utf-8")
+        self.assertIn('"not_run"', src)
+        self.assertIn('("failed", "partial", "skipped")', src)
+        self.assertIn("_clean_local", src)
+        bsrc = (PILOT / "run" / "run_baseline_arm_local.py").read_text(encoding="utf-8")
+        self.assertIn('"status": "error"', bsrc)
+
+    def test_qwen_native_is_explicitly_archived_as_aborted(self):
+        meta = json.loads((QWEN_RESULTS / "experiment.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta.get("status"), "aborted")
+        self.assertIn("中止", meta.get("aborted_note", ""))
+        self.assertFalse((QWEN_RESULTS / "report.json").exists(), "中止实验不得有伪造的汇总报告")
+        self.assertFalse((QWEN_RESULTS / "report.md").exists())
+        note = (QWEN_RESULTS / "README.md").read_text(encoding="utf-8")
+        self.assertIn("ABORTED", note)
+        self.assertIn("不具备单次配对实验的自洽性", note)
+
+
+class RunnerScriptsExecutionTests(unittest.TestCase):
+    """离线 mock 执行运行器主循环（不调真实模型/OCR、不联网），防变量名/分支逻辑错误漏网。"""
+
+    def _load_runner(self, filename: str, mod_name: str):
+        spec = importlib.util.spec_from_file_location(mod_name, PILOT / "run" / filename)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_baseline_runner_with_mocked_http_and_failure(self):
+        import tempfile
+        import unittest.mock as mock
+
+        mod = self._load_runner("run_baseline_arm_local.py", "ocr_runner_baseline_test")
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            task_file = tmp / "task.txt"
+            task_file.write_text("review this diff", encoding="utf-8")
+            manifest = {"cases": [
+                {"opaque_id": "p01", "case_id": "c1", "baseline_task": str(task_file)},
+                {"opaque_id": "p02", "case_id": "c2", "baseline_task": str(task_file)},
+            ]}
+            mpath = tmp / "manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            results_dir = tmp / "out"
+
+            ok_payload = json.dumps({
+                "choices": [{"message": {"content": json.dumps({"comments": [{"content": "x"}]}), "reasoning_content": None}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+            }).encode("utf-8")
+
+            class FakeHTTPResp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def read(self, *a):
+                    return ok_payload
+
+            # p01 成功；p02 服务端返回非 JSON（模拟 4096 截断），必须写 status=error 而不是 status ok
+            def fake_urlopen(req, timeout=None):
+                url = req.full_url
+                data = json.loads(req.data.decode("utf-8"))
+                if data["messages"][0]["content"] == "BAD_TRIGGER":
+                    raise ValueError("unexpected")  # 不会触发，占位
+                return FakeHTTPResp()
+
+            call_n = {"n": 0}
+
+            def sequenced(req, timeout=None):
+                call_n["n"] += 1
+                if call_n["n"] == 2:
+                    class BadResp:
+                        def __enter__(self_inner):
+                            return self_inner
+
+                        def __exit__(self_inner, *a):
+                            return False
+
+                        def read(self_inner, *a):
+                            return b"not json at all"
+                    # 用真实 json.load 解析 b"not json at all" 会抛 JSONDecodeError，直接走真实逻辑
+                    return BadResp()
+                return FakeHTTPResp()
+
+            argv = ["run_baseline_arm_local.py", "--results", str(results_dir), "--manifest", str(mpath), "--api-key", "dummy-token"]
+            with mock.patch.object(sys, "argv", argv), mock.patch("urllib.request.urlopen", side_effect=sequenced):
+                rc = mod.main()
+            self.assertEqual(rc, 0)
+            br = json.loads((results_dir / "baseline-runs.json").read_text(encoding="utf-8"))
+            self.assertEqual([r["status"] for r in br["runs"]], ["ok", "error"])
+            c_ok = json.loads((results_dir / "comments" / "baseline-p01.json").read_text(encoding="utf-8"))
+            c_err = json.loads((results_dir / "comments" / "baseline-p02.json").read_text(encoding="utf-8"))
+            self.assertEqual(c_ok["status"], "ok")
+            self.assertEqual(len(c_ok["comments"]), 1)
+            self.assertEqual(c_err["status"], "error")
+            self.assertEqual(c_err["comments"], [])
+            self.assertTrue(br["auth_used"])
+
+    def test_native_runner_with_mocked_subprocess_skipped_and_paths_cleaned(self):
+        import tempfile
+        import unittest.mock as mock
+        import types
+
+        mod = self._load_runner("run_native_arm.py", "ocr_runner_native_test")
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo_dir = tmp / "repo"
+            repo_dir.mkdir()
+            manifest = {"cases": [
+                {"opaque_id": "p09", "case_id": "doc-only", "repo_path": str(repo_dir), "commit": "a" * 40, "goal": "doc"},
+                {"opaque_id": "p01", "case_id": "code", "repo_path": str(repo_dir), "commit": "b" * 40, "goal": "code"},
+            ]}
+            mpath = tmp / "manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            results_dir = tmp / "out"
+            native_dir = results_dir / "native"
+            native_dir.mkdir(parents=True)
+
+            fake_stderr = f"[ocr] Results written to {mod.ROOT}\\secret-subdir\\p01\n"
+
+            def fake_subprocess_run(argv, **kwargs):
+                out_arg = argv[argv.index("--output") + 1]
+                # 模拟 skipped（p09）与 complete（p01）
+                is_doc = Path(out_arg).name == "p09.ocr.json"
+                payload = {
+                    "status": "skipped" if is_doc else "complete",
+                    "message": "Review skipped: no items were selected." if is_doc else "Review complete: 0 finding(s).",
+                    "summary": {"files_reviewed": 0 if is_doc else 1, "comments": 0, "total_tokens": 0 if is_doc else 100},
+                    "manifest": {"terminal_state": "skipped" if is_doc else "complete"},
+                    "comments": [],
+                }
+                Path(out_arg).write_text(json.dumps(payload), encoding="utf-8")
+                return types.SimpleNamespace(returncode=0, stdout="", stderr=fake_stderr)
+
+            argv = ["run_native_arm.py", "--results", str(results_dir), "--manifest", str(mpath)]
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(mod.subprocess, "run", side_effect=fake_subprocess_run):
+                rc = mod.main()
+            self.assertEqual(rc, 0)
+            skipped_c = json.loads((results_dir / "comments" / "ocr-p09.json").read_text(encoding="utf-8"))
+            ok_c = json.loads((results_dir / "comments" / "ocr-p01.json").read_text(encoding="utf-8"))
+            self.assertEqual(skipped_c["status"], "not_run")
+            self.assertEqual(skipped_c["comments"], [])
+            self.assertEqual(ok_c["status"], "ok")
+            nr_txt = (results_dir / "native-runs.json").read_text(encoding="utf-8")
+            self.assertNotIn(str(mod.ROOT), nr_txt)
+            self.assertIn("<REPO_ROOT>", nr_txt)
+
+
 if __name__ == "__main__":
     unittest.main()

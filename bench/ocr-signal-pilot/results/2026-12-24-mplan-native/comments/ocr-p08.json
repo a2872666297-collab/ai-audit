@@ -1,0 +1,15 @@
+{
+  "comments": [
+    {
+      "path": "flag.go",
+      "content": "Narrowing the `\"[]\"` case to only `intSliceValue`, `stringSliceValue`, and `stringArrayValue` breaks zero-value default detection for all the removed slice/map value types (`boolSliceValue`, `durationSliceValue`, `float32/float64SliceValue`, `int32/int64SliceValue`, `uintSliceValue`, `ipSliceValue`, `ipNetSliceValue`, `stringToStringValue`, `stringToIntValue`, `stringToInt64Value`). Their `String()` returns `\"[]\"` when empty, so they now fall through to the `default` switch, where `\"[]\"` matches none of `false`/`<nil>`/`\"\"`/`0`, and `defaultIsZeroValue()` returns false. As a result, `FlagUsages`/`PrintDefaults` will append `(default [])` to the usage of every zero-valued flag of these types — a user-visible regression in help output. Please keep the original type list in this case.",
+      "suggestion_code": "\tcase *boolSliceValue, *durationSliceValue, *float32SliceValue, *float64SliceValue,\n\t\t*intSliceValue, *int32SliceValue, *int64SliceValue, *uintSliceValue,\n\t\t*ipSliceValue, *ipNetSliceValue, *stringSliceValue, *stringArrayValue,\n\t\t*stringToStringValue, *stringToIntValue, *stringToInt64Value:\n\t\treturn f.DefValue == \"[]\"",
+      "existing_code": "\tcase *intSliceValue, *stringSliceValue, *stringArrayValue:\n\t\treturn f.DefValue == \"[]\"",
+      "start_line": 630,
+      "end_line": 631,
+      "thinking": "Confirmed: empty slice String() returns \"[]\", stringToString returns \"[]\" (let me check line 90-100 but likely \"[\" + out + \"]\"). So the change makes these removed types return false from defaultIsZeroValue, and usage output prints `(default [])`.\n\nThis is a real regression bug. Report it.\n\nLet me formulate the comment on line 630 in flag.go.\n\nThe existing_code should be newly added lines:\n```\n\tcase *intSliceValue, *stringSliceValue, *stringArrayValue:\n\t\treturn f.DefValue == \"[]\"\n```\n\nSuggestion: restore all types.\n\nLet me write the comment.",
+      "category": "bug",
+      "severity": "high"
+    }
+  ]
+}

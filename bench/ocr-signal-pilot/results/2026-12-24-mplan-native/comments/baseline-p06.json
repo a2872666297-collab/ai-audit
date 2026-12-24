@@ -1,0 +1,28 @@
+{
+  "comments": [
+    {
+      "path": "src/click/core.py",
+      "start_line": 3273,
+      "end_line": 3274,
+      "severity": "high",
+      "category": "bug",
+      "content": "`get_error_hint` now interpolates `self.envvar` directly into an f-string. `envvar` is documented/typed as `str | Sequence[str] | None`, so when it is a list/tuple the hint renders as `(env var: '['FOO', 'BAR']')` instead of the previous `'FOO', 'BAR'` — a visible regression in error messages for multi-envvar options. The previous code explicitly handled the sequence case and quoted each name; that handling was removed."
+    },
+    {
+      "path": "src/click/core.py",
+      "start_line": 3273,
+      "end_line": 3274,
+      "severity": "medium",
+      "category": "bug",
+      "content": "The guard changed from `self.envvar` (truthiness) to `self.envvar is not None`. An empty string or empty sequence now passes the check and produces a malformed hint such as `(env var: '')` or `(env var: '[]')`, whereas previously no hint was appended. Empty envvar values should still be treated as unset."
+    },
+    {
+      "path": "src/click/core.py",
+      "start_line": 3442,
+      "end_line": 3452,
+      "severity": "medium",
+      "category": "bug",
+      "content": "Changing the auto-envvar fallback condition from `not envvar` to `envvar is None` means an explicitly configured empty string/empty sequence no longer falls back to the auto-generated `PREFIX_NAME` variable. Previously `envvar=\"\"` (a common way to disable or leave unset) would resolve to the auto envvar; now it stays empty and the option silently stops reading the auto envvar, changing runtime behavior for existing callers."
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "status": "complete",
+  "llm": {
+    "provider": "minimax-mplan",
+    "model": "DeepSeek-Flash"
+  },
+  "message": "Review complete: 1 finding(s) across 1 selected item(s).",
+  "summary": {
+    "files_reviewed": 1,
+    "comments": 1,
+    "total_tokens": 191151,
+    "input_tokens": 178089,
+    "output_tokens": 13062,
+    "cache_read_tokens": 124800,
+    "elapsed": "1m28s"
+  },
+  "tool_calls": {
+    "total": 28,
+    "by_tool": {
+      "code_comment": 1,
+      "code_search": 14,
+      "file_find": 1,
+      "file_read": 12
+    },
+    "failure": 0,
+    "failure_by_tool": {},
+    "failure_details": []
+  },
+  "comments": [
+    {
+      "path": "src/tomli/_parser.py",
+      "content": "Removing the `MAX_KEY_PARTS` guard leaves no bound on the number of parts in a dotted key, and no compensating protection was added anywhere else in the parser (inline table/array nesting is still bounded by `MAX_INLINE_NESTING`, but that only covers values, not keys). The quadratic behaviour the deleted comment described is still present here: `key += (key_part,)` reallocates and copies the whole tuple on every iteration, so parsing a key with N parts costs O(N²) pointer copies — a ~2 MB document with a single dotted key of ~1M parts would take hours, and a ~200 KB one already takes tens of seconds. Since `tomli` parses untrusted input, dropping the only guard turns this back into a cheap CPU denial-of-service. A key with a huge number of parts also produces a correspondingly deep nested dict that callers cannot safely traverse/repr without hitting `RecursionError`. Either restore a parts limit (ideally raising `TOMLDecodeError` or a documented error, with a test case) or make key construction linear (accumulate the parts in a list and build the tuple once with `tuple(parts)`), and note the behaviour change in the changelog.",
+      "existing_code": "        key += (key_part,)",
+      "start_line": 477,
+      "end_line": 477,
+      "thinking": "Confirmed: no replacement guard. The removal leaves the parser vulnerable to quadratic behavior with long dotted keys (each key part concatenation copies the tuple: O(n²)), plus deep nested dict creation which is O(n) per key, plus downstream issues (deep nesting beyond recursion limit in repr/copy etc.). Previously bounded.\n\nIs there a case where the guard was removed in order to fix a bug? E.g., a legitimate TOML doc with \u003e1000 key parts? Unlikely. Raising RecursionError (not TOMLDecodeError) for a valid TOML document was arguably a bug in behavior, since RecursionError is not a TOMLDecodeError and callers only catch TOMLDecodeError. So maybe the fix should have been: keep the limit but raise TOMLDecodeError? Hmm, that would reject valid TOML. Alternatively, the fix could be to avoid quadratic construction (build list, tuple at end). The diff doesn't do that — the loop still uses `key += (key_part,)`.\n\nActually, wait: is the intended fix in upstream tomli to remove the limit because keys are no longer quadratic? Let's check whether `parse_key` builds via tuple concat... yes it does, line 477. So quadratic remains. Unless... in CPython, `tuple += tuple` — actually `key += (key_part,)` on a tuple creates a new tuple each time — O(n). Unless mypyc optimizes? No.\n\nHmm, but note: is it truly quadratic in practice? Tuple concat of n small tuple: sum over i of i = n²/2 pointer copies. For n = 100k, that's 5*10^9 copies of 8-byte pointers = 40 GB of memory traffic → tens of seconds. For n=1M parts (~2MB file), 5*10^11 → hours. That's a real quadratic DoS. Also `Flags.set` for each key is O(n) too but that's per key occurrence so it's O(input) if each key appears once... actually keys of length n each take O(n) in `Flags.is_` and `set`, and the input contains n parts, so O(n) per key = O(input). Fine. So the dominant quadratic is the tuple concat. Additionally, `_pending_flags` holds each key tuple → memory. Fine.\n\nSo the main issue: removing the guard reintroduces quadratic blowup for long dotted keys without any replacement protection or test coverage. This is a legitimate finding. I'll file one comment (maybe as a single medium/high severity). Given the previous reviews already converged, I'll submit one comment on the removed code location... but comments must attach to newly added lines. The removed lines are deletions — can't attach there. The comment must use existing_code from newly added lines. Hmm, there are no added lines in this diff except... the diff only has deletions! Let me check: the provided diff for _parser.py contains only `-` lines. There are no `+` lines.\n\nThe code_comment tool requires existing_code that exists in the diff text with \"newly added code lines\". If there are no added lines... I can use context lines? \"Only return newly added code lines, should not include deleted code or unchanged code lines.\" With a pure-deletion diff, there's no anchor. Hmm.\n\nPossibly I could anchor on an unchanged line in the hunk (e.g. `key += (key_part,)`) — the matching algorithm uses a sliding window based on the diff text. The unchanged lines exist in the diff text (context lines). The tool says existing_code should only contain newly added lines, but if there are none, the practical approach is to use the nearest context line. Many such reviews accept anchoring on a context line. I'll anchor on `        key += (key_part,)` which appears in the diff context (line with leading space: `         key += (key_part,)`). Actually in the diff:\n\n```\n         pos = skip_chars(src, pos, TOML_WS)\n         pos, key_part = parse_key_part(src, pos)\n         key += (key_part,)\n-        if len(key) \u003e MAX_KEY_PARTS:\n```\n\nHmm, actually looking at diff hunk: the context includes `        key += (key_part,)`? Let me re-read the diff:\n\n```\n@@ -482,10 +475,6 @@ def parse_key(src: str, pos: Pos) -\u003e tuple[Pos, Key]:\n         pos = skip_chars(src, pos, TOML_WS)\n         pos, key_part = parse_key_part(src, pos)\n         key += (key_part,)\n-        if len(key) \u003e MAX_KEY_PARTS:\n-            raise RecursionError(\n-                f\"TOML key has more than the allowed {MAX_KEY_PARTS} parts\"\n-            )\n         pos = skip_chars(src, pos, TOML_WS)\n```\n\nYes, `key += (key_part,)` is context. I'll use it as the anchor.\n\nLet me also double-check tests/test_misc.py wasn't changed (it wasn't in review_files; the user's requirement mentions tests but the file isn't in group). Not reviewing it.\n\nAlso, another possible issue: removing `MAX_KEY_PARTS` while `import sys` still used — fine.\n\nShould I also mention that maybe the deep nesting can cause RecursionError downstream or in mypyc? Keep to one focused comment.\n\nLet me formulate the comment: severity high (unbounded quadratic DoS regression), category performance (or security). I'll pick security? The checklist has performance. I'd say category: performance, severity: high. Maybe security since DoS on untrusted input. I'll use performance with high severity and mention DoS.\n\nWrite suggestion: restore a bound (e.g., raise TOMLDecodeError/RecursionError above MAX_KEY_PARTS) or make key construction linear (accumulate parts in a list and convert to tuple once) and add a documented depth limit; also add test coverage.\n\nLet's produce the comment.",
+      "category": "performance",
+      "severity": "high"
+    }
+  ],
+  "groups": [
+    {
+      "label": "src/tomli/_parser.py",
+      "files": [
+        "src/tomli/_parser.py"
+      ]
+    }
+  ],
+  "session_id": "0c6862d4-3640-414d-92ae-4fa49f9b1381",
+  "manifest": {
+    "schema_version": "ocr.run-manifest/v1",
+    "run_id": "0c6862d4-3640-414d-92ae-4fa49f9b1381",
+    "operation": "review",
+    "terminal_state": "complete",
+    "repository": {
+      "identity_sha256": "3fa1fef28200ce73eb7bc865dd23766f5c5e9dbb48de2d190adaba62d12199b2"
+    },
+    "input": {
+      "mode": "commit",
+      "requested_head": "fba7dc529378f26dfed569b4dd5a998b90df0bf3",
+      "resolved_base": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4",
+      "resolved_head": "fba7dc529378f26dfed569b4dd5a998b90df0bf3",
+      "exact_range": "e1fdb94bc998377f1c2545c7cd4f70ff2a3fb4e4..fba7dc529378f26dfed569b4dd5a998b90df0bf3",
+      "source_artifact_sha256": "821dde1b920a91bab7507f904cde916319930272eecd0cd2c666bf581e802437"
+    },
+    "execution": {
+      "ocr_version": "v1.15.1",
+      "provider": "minimax-mplan",
+      "model": "DeepSeek-Flash",
+      "configured_concurrency": 8,
+      "max_tool_request_times": 100,
+      "rule_config_sha256": "c33657b25b17f32d0aa883963cc2991988bf12b257b684e9887048eedd90ed20",
+      "runtime_config_sha256": "690a0b0fe3319182e5073dcdd94121cf5e7451003f29faf0ebc2cb971aa8a119"
+    },
+    "coverage": {
+      "selected": [
+        {
+          "item_id": "f1561773d77ecce9025c944a928b1080755f5efc27100f447372dfc3f07494d0",
+          "path": "src/tomli/_parser.py",
+          "fingerprint": "002eee849b34ca2258f8cf5ad7ffe31efc53b2a385dcd949bed3032a56552275"
+        }
+      ],
+      "completed": [
+        {
+          "item_id": "f1561773d77ecce9025c944a928b1080755f5efc27100f447372dfc3f07494d0",
+          "path": "src/tomli/_parser.py",
+          "fingerprint": "002eee849b34ca2258f8cf5ad7ffe31efc53b2a385dcd949bed3032a56552275"
+        }
+      ],
+      "reused": [],
+      "failed": [],
+      "waived": [],
+      "excluded": [
+        {
+          "item_id": "bfe360e56e9e2faf217d6b4ab44402600746007ea9f75859fd260dff2e279951",
+          "path": "tests/test_misc.py",
+          "exclude_reason": "default_path"
+        }
+      ]
+    },
+    "elapsed_ms": 88500
+  },
+  "retry_report": {
+    "schema_version": "ocr.llm-retry-report/v1",
+    "total_requests": 28,
+    "retried_requests": 0,
+    "total_retries": 0,
+    "recovered_requests": 0,
+    "failed_requests": 0,
+    "cancelled_requests": 4,
+    "requests": [
+      {
+        "logical_request_id": "0ce92f19ab648b639e5c4aa281b97426e3751d061b4e072b604c2e51806f2004",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/tomli/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 11,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 2468
+          }
+        ]
+      },
+      {
+        "logical_request_id": "14843242057e81b925c54d5eadfa10f594b7bbe50d3f3ee7ea2ca091e03c9b7c",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/tomli/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 8,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 3215
+          }
+        ]
+      },
+      {
+        "logical_request_id": "aa2616b4f39a5aa26a016e913de2282bb66f8670b1d192f314b1e10cbcde0ca4",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/tomli/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 2,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 2820
+          }
+        ]
+      },
+      {
+        "logical_request_id": "e684ad12071452fecdc5251a53fb1efecdccdd6a8a74811d50c574e358a5c170",
+        "provider": "minimax-mplan",
+        "model": "DeepSeek-Flash",
+        "file_path": "src/tomli/_parser.py",
+        "task_type": "memory_compression_task",
+        "request_no": 5,
+        "outcome": "cancelled",
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "error",
+            "error_class": "cancelled",
+            "failure_phase": "context",
+            "duration_to_headers_ms": 3051
+          }
+        ]
+      }
+    ]
+  }
+}

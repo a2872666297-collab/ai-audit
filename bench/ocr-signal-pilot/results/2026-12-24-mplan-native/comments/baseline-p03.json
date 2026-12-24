@@ -1,0 +1,12 @@
+{
+  "comments": [
+    {
+      "path": "src/packaging/_parser.py",
+      "start_line": 290,
+      "end_line": 290,
+      "severity": "high",
+      "category": "bug",
+      "content": "Removing the `\"===\" in token.text` guard lets `_try_parse_specifier_set` hand arbitrary-version specifiers to `SpecifierSet`, which splits the string on commas. For input like `foo===arbitrarystring,>=1`, the `===` version itself contains a comma, so `SpecifierSet` will split it into `===arbitrarystring` and `>=1` (or worse, split inside the arbitrary version, e.g. `===a,b` becomes `===a` and `b`), producing a wrong specifier set or an `InvalidSpecifier` error instead of the previous fallback path. The new tests only cover cases where the comma separates two specifiers, not an arbitrary version containing a comma, so this regression is untested."
+    }
+  ]
+}

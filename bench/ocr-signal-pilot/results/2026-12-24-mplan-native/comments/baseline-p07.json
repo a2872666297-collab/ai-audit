@@ -1,0 +1,12 @@
+{
+  "comments": [
+    {
+      "path": "flag.go",
+      "start_line": 630,
+      "end_line": 634,
+      "severity": "high",
+      "category": "bug",
+      "content": "`stringToStringValue`, `stringToIntValue`, and `stringToInt64Value` are map types, not slices, so their `DefValue` for an empty map is `\"map[]\"`, not `\"[]\"`. This case returns `f.DefValue == \"[]\"`, which is false for empty maps, so empty map defaults are still printed (e.g. `(default map[])`) and the stated intent of omitting empty collection defaults is not achieved for these three types. The new test `TestPrintDefaultsOmitsEmptySliceAndMapDefaults` expects `--s2i`, `--s2i64`, and `--s2s` to have no default suffix, so it will fail against this implementation. The map types need a separate case comparing against `\"map[]\"`."
+    }
+  ]
+}
