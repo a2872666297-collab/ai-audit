@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ import unittest
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
+IS_IN_SANDBOX = os.environ.get("AUDITKIT_INTAKE_SANDBOX") == "1"
 sys.path.insert(0, str(HOME / "tools"))
 sys.path.insert(0, str(HOME / "tests"))
 
@@ -311,6 +313,7 @@ class PatchByteFidelityAndIsolationTests(unittest.TestCase):
             self.assertEqual(fc_d["python_files_scanned"], 1)
             self.assertEqual(fc_d["functions_total"], fc_c["functions_total"])
 
+    @unittest.skipIf(IS_IN_SANDBOX, "沙盒内部跳过会嵌套启动沙盒与 MCP 子进程的 soak 压测（由 AUDITKIT_INTAKE_SANDBOX 触发，与 test_intake 一致）")
     def test_soak_smoke_does_not_pollute_repo_default_audits(self):
         sys.path.insert(0, str(HOME / "tools"))
         from bridge_soak import run_soak

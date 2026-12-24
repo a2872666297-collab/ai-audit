@@ -18,7 +18,7 @@
   - `_NESTING_NODES` 补入 `ast.TryStar`（`except*` 块嵌套层数不再少算，`except*` 分支仍只由 `ast.ExceptHandler` 在 `cyclomatic` 中计一次）。
   - **lambda 单独逐个测量并输出**：每个 lambda 单独计算 `body_lines`/`max_nesting`/`cyclomatic`，在顶层 `lambda_functions`（按圈复杂度与行数排序最多列前 20 个）及 `lambdas_total`/`lambdas_listed`/`lambdas_flagged_count`/`lambda_policy` 中列出；不混入 `functions_total`，也不并入外层函数。
   - 去掉 `checks`/`deepchecks` 传给 `scan_function_complexity` 的 600KB 预过滤（超限 `.py` 正确计入 `python_files_listed` 与 `oversize_python_files_count`/`unreadable_or_oversize_count`，不静默漏掉）；`checks` 的 `function_complexity` 排除目录与 `deepchecks` 的 `excluded_tops` 对齐（模块依赖图/行数 `code_rels` 口径不变）。
-- **测试隔离修复**：`tools/bridge_soak.py` 的 `do_precheck_subproc` 补上 `--home str(home)`，soak 压测不再把 `app-*` 预检夹具写进仓库默认 `audits/` 与 `registry.json`。
+- **测试隔离修复**：`tools/bridge_soak.py` 的 `do_precheck_subproc` 补上 `--home str(home)`，soak 压测不再把 `app-*` 预检夹具写进仓库默认 `audits/` 与 `registry.json`；对应冒烟测试按仓库既有约定在 `AUDITKIT_INTAKE_SANDBOX=1` 的 intake 内层沙盒中跳过（避免在 4 worker 内层沙盒里嵌套启动 soak 的多路 verify 沙盒/MCP 子进程导致超时竞争，与 `test_intake.py` 的沙盒内跳过规则一致），正常环境与 `review-change verify` 沙盒中仍照常执行。
 - **文档与测试**：`docs/命令参考.md` 精确区分函数内 `meta["untracked_files"]` 与落盘 `source_meta.untracked_files` 并同步上述口径；`docs/架构设计报告.md` 第十章原 V1 观察条件加「历史观察条件」前缀。新增 `tests/test_review_hardening_v1151.py`、`tests/test_freeze_integrity.py` 与 `tests/test_samples_hash_version_whitelist.py`（含真实 `subprocess` 调用 `auditkit validate/score/evaluate` 的篡改与降级拒绝测试），未修改任何既有测试文件；版本号 `1.15.1` 三处同步。
 
 ## v1.15.0 — 2026-12-24
