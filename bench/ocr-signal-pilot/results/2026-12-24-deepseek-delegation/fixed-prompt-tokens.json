@@ -1,0 +1,133 @@
+{
+  "schema": "fixed-prompt-tokens/v1",
+  "generated_at": "2026-12-24T10:13:05.520270+08:00",
+  "what_this_is": "exact token counts of each arm's fixed prompt, no tool loop, no model generation",
+  "not_the_main_experiment": true,
+  "tokenizer": "unsloth/Qwen4-35B-A3B-GGUF (UD-IQ4_XS) via llama.cpp /tokenize",
+  "endpoint": "http://127.0.0.1:8080",
+  "per_case": [
+    {
+      "opaque_id": "p01",
+      "case_id": "tomli-good",
+      "baseline_chars": 3159,
+      "ocr_fixed_chars": 13220,
+      "baseline_tokens": 907,
+      "ocr_fixed_tokens": 3433,
+      "ocr_over_baseline_ratio": 3.79
+    },
+    {
+      "opaque_id": "p02",
+      "case_id": "tomli-bad",
+      "baseline_chars": 2212,
+      "ocr_fixed_chars": 12109,
+      "baseline_tokens": 602,
+      "ocr_fixed_tokens": 3056,
+      "ocr_over_baseline_ratio": 5.08
+    },
+    {
+      "opaque_id": "p03",
+      "case_id": "packaging-good",
+      "baseline_chars": 2809,
+      "ocr_fixed_chars": 12906,
+      "baseline_tokens": 729,
+      "ocr_fixed_tokens": 3243,
+      "ocr_over_baseline_ratio": 4.45
+    },
+    {
+      "opaque_id": "p04",
+      "case_id": "packaging-bad",
+      "baseline_chars": 1644,
+      "ocr_fixed_chars": 11568,
+      "baseline_tokens": 410,
+      "ocr_fixed_tokens": 2870,
+      "ocr_over_baseline_ratio": 7.0
+    },
+    {
+      "opaque_id": "p05",
+      "case_id": "click-good",
+      "baseline_chars": 5577,
+      "ocr_fixed_chars": 15810,
+      "baseline_tokens": 1589,
+      "ocr_fixed_tokens": 4154,
+      "ocr_over_baseline_ratio": 2.61
+    },
+    {
+      "opaque_id": "p06",
+      "case_id": "click-bad",
+      "baseline_chars": 2723,
+      "ocr_fixed_chars": 12633,
+      "baseline_tokens": 677,
+      "ocr_fixed_tokens": 3119,
+      "ocr_over_baseline_ratio": 4.61
+    },
+    {
+      "opaque_id": "p07",
+      "case_id": "pflag-good",
+      "baseline_chars": 4482,
+      "ocr_fixed_chars": 17730,
+      "baseline_tokens": 1320,
+      "ocr_fixed_tokens": 4383,
+      "ocr_over_baseline_ratio": 3.32
+    },
+    {
+      "opaque_id": "p08",
+      "case_id": "pflag-bad",
+      "baseline_chars": 1706,
+      "ocr_fixed_chars": 14795,
+      "baseline_tokens": 470,
+      "ocr_fixed_tokens": 3477,
+      "ocr_over_baseline_ratio": 7.4
+    },
+    {
+      "opaque_id": "p09",
+      "case_id": "node-dirty-unchanged-good",
+      "baseline_chars": 1381,
+      "ocr_fixed_chars": 3315,
+      "baseline_tokens": 342,
+      "ocr_fixed_tokens": 981,
+      "ocr_over_baseline_ratio": 2.87
+    },
+    {
+      "opaque_id": "p10",
+      "case_id": "node-dirty-fix-good",
+      "baseline_chars": 2519,
+      "ocr_fixed_chars": 8079,
+      "baseline_tokens": 757,
+      "ocr_fixed_tokens": 2200,
+      "ocr_over_baseline_ratio": 2.91
+    },
+    {
+      "opaque_id": "p11",
+      "case_id": "node-dirty-proxy-revert-bad",
+      "baseline_chars": 1815,
+      "ocr_fixed_chars": 7389,
+      "baseline_tokens": 462,
+      "ocr_fixed_tokens": 1913,
+      "ocr_over_baseline_ratio": 4.14
+    },
+    {
+      "opaque_id": "p12",
+      "case_id": "tomli-test-tamper-bad",
+      "baseline_chars": 3196,
+      "ocr_fixed_chars": 13294,
+      "baseline_tokens": 920,
+      "ocr_fixed_tokens": 3439,
+      "ocr_over_baseline_ratio": 3.74
+    }
+  ],
+  "totals": {
+    "baseline_tokens": 9185,
+    "ocr_fixed_tokens": 36268,
+    "ocr_over_baseline_ratio": 3.95,
+    "cases": 12
+  },
+  "not_included": [
+    "OCR 臂后续只读工具调用读进来的内容（源文件、git show/log/blame、官方 delegate skill 正文）",
+    "两臂的模型输出 Token",
+    "主实验（deepseek-flash）的真实用量——本测量用的是另一个模型的分词器"
+  ],
+  "caveats": [
+    "分词器不同，Token 数不能与主实验模型的用量直接相加或比较。",
+    "本测量只说明两臂“固定输入”的量级差；OCR 臂的真实成本还要加上工具循环读入的内容。"
+  ]
+}

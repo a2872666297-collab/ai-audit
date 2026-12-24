@@ -58,6 +58,6 @@ python bench/ocr-signal-pilot/run/score.py            # 复算汇总并重写 re
 ## 已知缺口
 
 - 样本小、只跑一次，没有方差；两臂输入不对等（OCR 臂可读代码与 git 历史，普通臂只有 diff）。
-- Token 与耗时未采集，因此**没有任何成本或时延结论**。
+- 主实验的 Token 与耗时未采集，因此**没有主实验成本或时延结论**。另做过离线固定输入分词计数（Qwen 分词器）：普通臂 9,185 tokens vs OCR 委派固定输入 36,268 tokens（3.95×），见报告“固定输入 Token 成本”一节与 `results/.../fixed-prompt-tokens.json`。
 - OCR 默认排除测试文件与纯文档改动，委派模式对这类改动没有审查目标。
 - 裁决是 LLM 而非人工金标准；两臂评论由子代理最终消息转录成 JSON（条数已逐条核对）。

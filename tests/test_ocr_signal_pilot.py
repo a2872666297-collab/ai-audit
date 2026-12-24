@@ -92,6 +92,36 @@ class PublishedPilotTests(unittest.TestCase):
         self.assertGreater(sizes["total"]["ocr_fixed_input_bytes"], sizes["total"]["baseline_task_bytes"])
         self.assertIn("未采集", sizes["not_included"])
 
+    def test_fixed_prompt_token_counts_recompute(self):
+        data = json.loads((RESULTS / "fixed-prompt-tokens.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["schema"], "fixed-prompt-tokens/v1")
+        self.assertTrue(data["not_the_main_experiment"])
+        rows = data["per_case"]
+        self.assertEqual(len(rows), 12)
+        self.assertEqual(data["totals"]["cases"], 12)
+        self.assertEqual(data["totals"]["baseline_tokens"], sum(r["baseline_tokens"] for r in rows))
+        self.assertEqual(data["totals"]["ocr_fixed_tokens"], sum(r["ocr_fixed_tokens"] for r in rows))
+        total_base = data["totals"]["baseline_tokens"]
+        total_ocr = data["totals"]["ocr_fixed_tokens"]
+        self.assertEqual(data["totals"]["ocr_over_baseline_ratio"], round(total_ocr / max(total_base, 1), 2))
+        for r in rows:
+            self.assertGreater(r["baseline_tokens"], 0)
+            self.assertGreaterEqual(r["ocr_fixed_tokens"], r["baseline_tokens"])
+            self.assertEqual(r["ocr_over_baseline_ratio"],
+                             round(r["ocr_fixed_tokens"] / max(r["baseline_tokens"], 1), 2))
+
+    def test_report_md_is_regenerated_with_token_section(self):
+        mod = _load_score_module()
+        md = mod.render_md(self.report)
+        self.assertEqual(md, (RESULTS / "report.md").read_text(encoding="utf-8"),
+                         "report.md 必须能由 score.py 重新生成，重跑不能丢内容")
+        tok = self.report["fixed_prompt_tokens"]
+        self.assertEqual(tok["totals"]["baseline_tokens"], 9185)
+        self.assertEqual(tok["totals"]["ocr_fixed_tokens"], 36268)
+        self.assertIn("## 固定输入 Token 成本", md)
+        self.assertIn("9185", md)
+        self.assertIn("36268", md)
+
     def test_no_machine_local_paths_are_published(self):
         checked = 0
         for p in PILOT.rglob("*"):

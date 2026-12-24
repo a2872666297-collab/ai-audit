@@ -211,6 +211,40 @@ def aggregate(cases):
     return out
 
 
+def load_fixed_prompt_tokens(results: Path) -> dict | None:
+    """可选：离线分词器测得的固定输入 Token 计数（fixed-prompt-tokens.json），不存在则为 None。"""
+    p = results / "fixed-prompt-tokens.json"
+    if not p.is_file():
+        return None
+    try:
+        data = load(p)
+    except Exception:
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("per_case"), list) else None
+
+
+def fixed_prompt_token_section(tok: dict | None) -> list[str]:
+    if not isinstance(tok, dict) or not isinstance(tok.get("per_case"), list):
+        return []
+    totals = tok.get("totals") or {}
+    ratios = [r.get("ocr_over_baseline_ratio") for r in tok["per_case"]
+              if isinstance(r, dict) and isinstance(r.get("ocr_over_baseline_ratio"), (int, float))]
+    ratio_range = f"{min(ratios):.2f}–{max(ratios):.2f}" if ratios else "未知"
+    return [
+        "", "## 固定输入 Token 成本（离线测量，不是主实验用量）", "",
+        "用真实分词器（`unsloth/Qwen4-35B-A3B-GGUF`，经 llama.cpp `/tokenize`）对两臂在发生任何工具调用前拿到的固定提示词做了精确计数，"
+        "逐案例与合计见 [`fixed-prompt-tokens.json`](fixed-prompt-tokens.json)（脚本：`run/measure_fixed_prompt_tokens.py`）：", "",
+        "| 指标 | 普通臂 | OCR 臂固定输入 |",
+        "|---|---:|---:|",
+        f"| 固定输入 Token 合计（{totals.get('cases', len(tok['per_case']))} 案例） | {totals.get('baseline_tokens')} | {totals.get('ocr_fixed_tokens')} |",
+        f"| 相对倍数 | — | **{totals.get('ocr_over_baseline_ratio')}×**（单案例 {ratio_range}×） |", "",
+        "普通臂的固定提示词是内嵌整份 diff 的任务文件；OCR 臂的固定输入是任务文件 + 真实 `preview.json` / `rules.json` + diff"
+        "（委派模式下交到手上的全部固定文本）。**不含** OCR 臂后续只读工具调用读进来的内容、两臂的模型输出 Token，"
+        "也不是主实验（deepseek-flash）的真实用量——分词器不同，不能与主实验用量直接相加或比较。"
+        "所以在“固定输入”这一层，OCR 委派模式已经约为普通臂的 4 倍，加上工具循环只会更高。",
+    ]
+
+
 def render_md(report) -> str:
     agg = report["aggregate"]
     ev = report.get("context_evidence") or {}
@@ -251,6 +285,27 @@ def render_md(report) -> str:
         kind = "坏（真回归）" if e["kind"] == "bad" else "好（上游真修复/文档）"
         files = ", ".join(e["ocr_preview"]["reviewable_paths"]) or "无"
         lines.append(f"| `{e['case_id']}` | {kind} | {cell('baseline')} | {cell('ocr')} | {files} |")
+    tok = report.get("fixed_prompt_tokens")
+    tok_section = fixed_prompt_token_section(tok)
+    lines += tok_section
+    tok_note = ""
+    if tok_section:
+        t = (tok.get("totals") or {})
+        tok_note = (f"另用 Qwen 分词器测得固定输入 Token：普通臂 {t.get('baseline_tokens')} vs OCR 臂 {t.get('ocr_fixed_tokens')}"
+                    f"（{t.get('ocr_over_baseline_ratio')}×，见上一节）。")
+    limit0 = (
+        "0. **成本只测到“交到手上的字节数”" + ("和固定输入的分词计数" if tok_section else "") + "。** "
+        f"普通臂任务文件合计 {sizes['total']['baseline_task_bytes']} 字节；"
+        f"OCR 臂的固定输入（任务文件 + preview + rules + diff）合计 {sizes['total']['ocr_fixed_input_bytes']} 字节。"
+        + tok_note +
+        "这不含 OCR 臂后续只读工具调用读进来的内容、官方 skill 正文、两臂的模型输出 Token 与墙钟时间——这些都没有采集。"
+    )
+    limit5 = (
+        "5. **主实验的 Token 与耗时未采集。** 运行审查的子代理没有返回用量，本报告不做主实验成本/时延结论；"
+        "离线分词器的固定输入计数（见“固定输入 Token 成本”）只说明两臂固定提示词的量级差，不等于主实验的实际消耗。"
+        if tok_section else
+        "5. **Token 与耗时未采集。** 运行审查的子代理没有返回用量，所以本报告不做任何成本/时延结论。"
+    )
     lines += [
         "", "## 为什么可能是这样（可核实的线索，不是证明）", "",
         f"- OCR 给出的规则文本里明确写着“宁缺毋滥、只在确信是真缺陷时才报”（`Favor precision over recall …`）：本次 {len(ev['cases_whose_ocr_rules_say_favor_precision'])} 个案例的规则文件含这句话（共读到 {ev['rule_files_read']} 份规则文件）。普通臂没有任何这类约束。",
@@ -260,14 +315,12 @@ def render_md(report) -> str:
          if ev.get("comments_citing_files_outside_the_diff", {}).get("ocr")
          else "- 本次没有观察到任何一臂引用 diff 之外的文件，无法据此判断两臂信息量差异。"),
         "", "## 必须一起读的限制", "",
-        f"0. **成本只测到“交到手上的字节数”。** 普通臂任务文件合计 {sizes['total']['baseline_task_bytes']} 字节；"
-        f"OCR 臂的固定输入（任务文件 + preview + rules + diff）合计 {sizes['total']['ocr_fixed_input_bytes']} 字节。"
-        "这不含 OCR 臂后续只读工具调用读进来的内容、官方 skill 正文、两臂的模型输出 Token 与墙钟时间——这些都没有采集。",
+        limit0,
         "1. **这不是 OCR 原生模式。** 原生模式需要给 OCR 配模型供应商；本次没有可用的付费通道，本地小模型跑原生模式时多个案例因工具调用协议失败，因此这里测的是 **delegation（委派）模式**：OCR 只负责选文件与给规则，审查由宿主模型完成。",
         "2. **两臂输入并不对等。** 普通臂只拿到整份 diff、单轮、无工具；OCR 臂拿到 OCR 的文件选择 + 规则 JSON，并且可以只读地翻代码和 git 历史。差异同时包含“流程”和“信息量”，不能只归因于 OCR 本身。",
         "3. **样本很小、只跑一次。** 12 个案例、6 个坏改动、单次运行，没有方差估计；差一两个案例就会改变排名。",
         "4. **裁决是 LLM，不是人工金标准。** 裁决用另一个模型的独立上下文、要求给出 commit 处的代码证据，但裁决本身仍可能错；本报告不把它当作人工标注。",
-        "5. **Token 与耗时未采集。** 运行审查的子代理没有返回用量，所以本报告不做任何成本/时延结论。",
+        limit5,
         "6. **OCR 的选文件规则有覆盖缺口。** 纯文档改动（如 `node-dirty-unchanged-good`）OCR 选中 0 个文件，委派模式无从审查；测试文件默认被排除（`default_path`），所以 OCR 臂不审测试改动。",
         "7. **OCR 臂的 coverage 字段是自报。** 至少一个案例自报的 `total_files` 与 OCR preview 的 `reviewable_count` 不一致，不应作为覆盖率证据。",
         "8. **评论文本为转录。** 两臂评论由子代理最终消息转录成 JSON 文件，条数已逐条核对。", "",
@@ -303,6 +356,7 @@ def main() -> int:
         "aggregate": aggregate(cases),
         "context_evidence": ev,
         "input_sizes": sizes,
+        "fixed_prompt_tokens": load_fixed_prompt_tokens(RESULTS),
         "cases": cases,
     }
     (RESULTS / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
