@@ -67,7 +67,10 @@ def _validate_implement_kind(home: Path, adir: Path, slug: str, args) -> tuple[l
         _validate_findings_doc(fdoc, load_json(rubric_path), ev_ids, errors, warnings)
     validate_review_gate(adir, fdoc, ev_ids, errors, warnings)
 
+    from .review_common import _norm_independence
+
     has_pass_review = False
+    saw_self_pass = False
     for line in read_text(adir / "reviews.jsonl").splitlines():
         if not line.strip():
             continue
@@ -76,10 +79,16 @@ def _validate_implement_kind(home: Path, adir: Path, slug: str, args) -> tuple[l
         except json.JSONDecodeError:
             continue
         if isinstance(rec, dict) and rec.get("verdict") in ("pass", "通过"):
+            if _norm_independence(rec.get("independence_level")) == "self_same_context":
+                saw_self_pass = True
+                continue
             has_pass_review = True
             break
     if not has_pass_review:
-        errors.append("reviews.jsonl 中缺少 verdict=pass 的独立复核记录")
+        if saw_self_pass:
+            errors.append("reviews.jsonl 中仅有同上下文自审（self_same_context）pass 记录，不能替代非作者独立复核通过凭证")
+        else:
+            errors.append("reviews.jsonl 中缺少 verdict=pass 的独立复核记录")
 
     open_p01 = [f"{f.get('id')}({f.get('priority')})" for f in fdoc["findings"]
                 if isinstance(f, dict) and f.get("status") not in ("fixed", "closed")
@@ -93,7 +102,7 @@ def _validate_implement_kind(home: Path, adir: Path, slug: str, args) -> tuple[l
         warnings.append("仍有未关单的 P2/P3 发现（仅告警，请确认已在报告中说明）: " + ", ".join(open_low))
 
     try:
-        scope_rep = _compute_scope_report(adir, slug, getattr(args, "target", None))
+        scope_rep = _compute_scope_report(adir, slug, getattr(args, "target", None), exclude=getattr(args, "exclude", None))
         if not scope_rep["within_scope"]:
             errors.append("存在超出授权范围的变更文件（越界）: " + ", ".join(scope_rep["violations"]))
     except AuditError as exc:

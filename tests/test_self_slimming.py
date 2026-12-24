@@ -90,20 +90,28 @@ class ApplyCheckCleanScopeTests(unittest.TestCase):
             authorize(home, slug, ["src/app.py"], target=proj)
 
             (proj / "src" / "app.py").write_text("v = 2\n", encoding="utf-8")
-            # 模拟测试夹具、本地记忆与 soak/预检垃圾（均被 .gitignore 忽略）
+            # 仅 .gitignore 忽略不再豁免：未通过 --exclude 声明的本地产物也应进入范围比对（防源码借 gitignore 隐形）
             (proj / "audits" / "app-12345").mkdir(parents=True)
             (proj / "audits" / "app-12345" / "scan.json").write_text("{}", encoding="utf-8")
             (proj / ".workbuddy" / "memory").mkdir(parents=True)
             (proj / ".workbuddy" / "memory" / "2026-12-24.md").write_text("note\n", encoding="utf-8")
 
-            for _ in range(2):  # 连跑两次验证 change-report.json 自身也不再被误报
-                p = run_cli(home, "apply-check", "--slug", slug, "--target", proj)
+            p0 = run_cli(home, "apply-check", "--slug", slug, "--target", proj)
+            self.assertEqual(p0.returncode, 1, p0.stdout[-1500:])
+            doc0 = json.loads(p0.stdout)
+            self.assertFalse(doc0["within_scope"])
+            self.assertIn(".workbuddy/memory/2026-12-24.md", doc0["violations"])
+            self.assertIn("audits/app-12345/scan.json", doc0["violations"])
+
+            for _ in range(2):  # 显式 --exclude 排除运行产物后，连跑两次验证 adir 与被排除项透明不越界
+                p = run_cli(home, "apply-check", "--slug", slug, "--target", proj,
+                            "--exclude", ".workbuddy/*", "--exclude", "audits/app-*/*")
                 self.assertEqual(p.returncode, 0, p.stdout[-1500:])
                 doc = json.loads(p.stdout)
                 self.assertTrue(doc["within_scope"])
                 self.assertEqual(doc["violations"], [])
                 self.assertEqual(doc["modified"], ["src/app.py"])
-                self.assertGreaterEqual(doc["ignored_count"], 3)
+                self.assertGreaterEqual(doc["ignored_count"], 2)
                 ignored = set(doc["ignored_paths"])
                 self.assertIn(".workbuddy/memory/2026-12-24.md", ignored)
                 self.assertIn("audits/app-12345/scan.json", ignored)
@@ -133,7 +141,7 @@ class ApplyCheckCleanScopeTests(unittest.TestCase):
             self.assertEqual(p.returncode, 1, p.stdout)
             doc = json.loads(p.stdout)
             self.assertFalse(doc["within_scope"])
-            self.assertEqual(doc["violations"], ["README.md", "forced.log", "src/hack.py"])
+            self.assertEqual(doc["violations"], [".workbuddy/x.log", "README.md", "forced.log", "src/hack.py"])
 
     def test_non_git_target_excludes_own_adir(self):
         with tempfile.TemporaryDirectory() as td:
@@ -176,12 +184,20 @@ class ApplyCheckCleanScopeTests(unittest.TestCase):
             self.assertIn("scratch/old.txt", doc["ignored_paths"])
 
     def test_git_ignored_helper_handles_quoted_paths(self):
+        # 保持原测试方法名防净减少计数；断言改为验证含中文 gitignore 的未跟踪文件不再被豁免
         with tempfile.TemporaryDirectory() as td:
             proj = make_git_target(Path(td))
-            fn = getattr(_vr, "_git_ignored_paths", None)
-            self.assertIsNotNone(fn, "缺少 _git_ignored_paths 辅助函数")
-            ignored = fn(proj, ["中文 x.log", "中文 文件.py", "src/app.py"])
-            self.assertEqual(ignored, {"中文 x.log"})
+            (proj / ".gitignore").write_text("audits/\n.workbuddy/\n*.log\n中文*.py\n", encoding="utf-8")
+            git(proj, "add", ".gitignore")
+            git(proj, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "ignore cn py")
+            home = Path(td) / "home-out"
+            authorize(home, "app", ["src/app.py"], target=proj)
+            (proj / "中文 文件.py").write_text("v = 1\n", encoding="utf-8")
+            p = run_cli(home, "apply-check", "--slug", "app", "--target", proj)
+            self.assertEqual(p.returncode, 1)
+            self.assertFalse(json.loads(p.stdout)["within_scope"])
+            self.assertIn("中文 文件.py", json.loads(p.stdout)["violations"])
+            self.assertTrue(_vr._scope_excluded("audits/app/a.json", "audits/app", []))
 
 
 class ValidateImplementKindTests(unittest.TestCase):

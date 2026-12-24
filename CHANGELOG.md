@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v1.15.3 — 2026-12-24
+
+按外部评审意见经实测核实后修复三个本地代码缺陷（先按「修，不要给我写方案，你直接干」完成本地修复与两轮独立复核，再经用户「提交推送 公开版上传」指令同步版本号 `1.15.3` 并发布公开版）：
+
+- **统一 `expires_at` 有效期校验入口（修 fail-open）**：新增 `verification_rollback._authorization_expiry_error`，`_authorization_state` 与 `_compute_scope_report`（`apply-check` 与 `validate --kind implement` 范围复算共用）共用同一解析逻辑。旧代码中非法 `expires_at`（如 `"2026/12/25"`）在 `_authorization_state` 报错，在 `apply-check` 里却 `ValueError → exp_dt=None` 当永不过期放行（实测退出码 0）；现在非法日期与过期一样抛 `AuditError` 以退出码 2 拒绝，`validate --kind implement` 同样判 `valid=false`。
+- **移除 `.gitignore` 豁免导致的未跟踪源码漏报**：v1.15.2 的 `apply-check` 曾用 `git check-ignore` 把 gitignore 忽略的新文件移出 `violations`（实测 gitignore 内的 `foo.gen.py` 新建后 `within_scope=true` 退出码 0），现已删除 `_git_ignored_paths` 与 gitignore 豁免，恢复对 `walk_and_hash` 全量可见文件（含未跟踪源码，无论是否命中 `.gitignore`）的严格 `allowed_paths` 核对。范围豁免仅限**工具自身 `adir`** 与**操作者显式 `--exclude`**（fnmatchcase），`old`/`new` 同规则过滤，`ignored_paths`/`ignored_count` 只列真正豁免项并新增 `scope_coverage_note` 如实说明对比口径（与 `baseline`/`walk_and_hash` 一致，不含 `IGNORE_DIRS` 构建/依赖/缓存目录与符号链接）。
+- **`validate --kind implement` 的 pass 复核排除同上下文自审**：`has_pass_review` 现通过 `_norm_independence` 排除 `self_same_context`（及中文别名 `同上下文自审`）记录，仅有自审 pass 时报错提示“不能替代非作者独立复核”；历史无 `independence_level` 字段记录按 `review_gate` 兼容策略处理。
+- **测试与文档**：新增 `tests/test_auth_scope_consistency.py`（真实子进程 CLI 非法/过期日期、gitignore 源码新增、自审与中文别名拒绝回归）；更新 `tests/test_self_slimming.py` 中对应旧口径断言（测试定义与 `self.assert` 行数零净减少）；同步 `docs/命令参考.md` 与 `AGENTS.md` 说明。
+
 ## v1.15.2 — 2026-12-24
 
 用户对本仓自评后指示「把防过度工程化自审做成报告，下次会话看到直接开始审计并自己修改代码」。本轮先按用户跨会话预授权完成本地改造与独立复核（R-001），再经用户「提交并且合并发版」指令同步版本号 `1.15.2` 并交付发布。对 `ai-audit` 自身做减法（不改 A/B/C/S 权重与公式、不削弱 `review_gate` 独立复核、不减 CI 与 `review-change verify` 默认测试覆盖、不动冻结哈希模块）：

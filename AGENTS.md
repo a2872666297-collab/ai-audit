@@ -147,7 +147,7 @@
 完整步骤与参数见 **`docs/专项规程.md`**（S1–S5）与 **`docs/命令参考.md`**；跨专项硬约束：
 
 - **V2 验收与评测（S1）**：先 `acceptance` 再 `checklist`；`evaluate --apply` 汇总，L3 须完整覆盖全部冻结样本（partial/fail/unknown 或未提供新鲜结论最高 L2）；`score`+`validate` 后 `round --save`；多评分用 `consistency` 查漂移。
-- **V3 授权实施（S2）**：`authorize` + `baseline`/`backup`（默认排敏感文件并扫密钥）+ `plan` + `apply-check`（按 `.gitignore` 与工具自身 `adir` 过滤本地产物，`--exclude` 可显式排除并把忽略项记入 `ignored_paths` 透明展示）；`verify` 须真基线 before/after。`rollback` 默认演练，`--confirm` 仍逐路径核对授权与备份 sha256，无有效授权拒绝破坏性回滚（除非用户明确原话授权全量并加 `--authorize-full-restore --authorized-by`）。
+- **V3 授权实施（S2）**：`authorize` + `baseline`/`backup`（默认排敏感文件并扫密钥）+ `plan` + `apply-check`（仅豁免 `adir` 与显式 `--exclude`，不按 `.gitignore` 豁免写入范围，豁免项入 `ignored_paths`；非法 `expires_at` 与过期同拒）；`verify` 须真基线 before/after。`rollback` 默认演练，`--confirm` 仍逐路径核对授权与备份 sha256，无有效授权拒绝破坏性回滚（除非用户明确原话授权全量并加 `--authorize-full-restore --authorized-by`）。
 - **V4 教学与增量（S3）**：教学按需（§8）；`library` 经验复用先脱敏不带私有信息；增量 `incremental` 过期项回 `not_checked` 重取证。
 - **intake（S4）**：外部资料不得自动改规则，必须走 `candidate → 沙盒 → 非作者复核 → merge`（任一不过 `rejected`；终态 `merged → rolled_back`），合并后 `validate` 不过自动恢复备份；`patrol` 只产候选不自动合并。沙盒命令未同意用 `--print-commands`，已同意用 `--approve <确认人>`。
 - **跨环境与改动评审（S5）**：用 `tools/ai_bridge.py`（或 `ai-audit`），档案只写本仓库 `audits/`，目标只读；`verify` 必须真基线 `after = before + 补丁`。MCP stdout 只写协议 JSON、通知不回包，长任务用 `start_change_verify`+`poll_job`；`print-mcp-config` 不擅自改 harness 配置。

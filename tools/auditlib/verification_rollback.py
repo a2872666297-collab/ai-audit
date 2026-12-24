@@ -62,17 +62,9 @@ def _authorization_state(adir: Path, slug: str) -> tuple[dict | None, list[str],
                 rules.append(_validate_rule_path(raw))
             except AuditError as exc:
                 problems.append(f"授权 allowed_paths 非法: {exc}")
-    exp = auth.get("expires_at")
-    if exp:
-        try:
-            exp_dt = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
-            now_dt = datetime.now().astimezone()
-            if exp_dt.tzinfo is None:
-                exp_dt = exp_dt.replace(tzinfo=now_dt.tzinfo)
-            if now_dt > exp_dt:
-                problems.append(f"授权已过期: {exp}")
-        except ValueError:
-            problems.append("授权 expires_at 不是合法 ISO 时间")
+    exp_err = _authorization_expiry_error(auth.get("expires_at"))
+    if exp_err:
+        problems.append(exp_err)
     return auth, rules, problems
 
 
@@ -269,23 +261,23 @@ def cmd_rollback(args) -> int:
     return 0
 
 
-def _git_ignored_paths(target: Path, rels: list[str]) -> set[str]:
-    """批量调用 git check-ignore（stdin 传 NUL 分隔路径，原生支持中文/空格路径）返回被 .gitignore 忽略的子集。
+def _authorization_expiry_error(exp) -> str | None:
+    """统一 expires_at 解析与过期校验入口（供 _authorization_state 与 _compute_scope_report 共用）。
 
-    非 git 工作区或 git 不可用/报错时返回空集合（不静默放大过滤范围）。
+    未设置或空白字符串视为不过期；非法 ISO 日期或已过期返回非空错误描述，绝不把解析失败当成永不过期。
     """
-    if not rels:
-        return set()
-    payload = ("\0".join(r.replace("\\", "/") for r in rels) + "\0").encode("utf-8")
+    if exp is None or (isinstance(exp, str) and not exp.strip()):
+        return None
     try:
-        p = subprocess.run(["git", "-C", str(target), "check-ignore", "-z", "--stdin"],
-                           input=payload, capture_output=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        return set()
-    if p.returncode not in (0, 1):
-        return set()
-    out = (p.stdout or b"").decode("utf-8", errors="replace")
-    return {x.replace("\\", "/") for x in out.split("\0") if x}
+        exp_dt = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return f"授权 expires_at 不是合法 ISO 时间: {exp}"
+    now_dt = datetime.now().astimezone()
+    if exp_dt.tzinfo is None:
+        exp_dt = exp_dt.replace(tzinfo=now_dt.tzinfo)
+    if now_dt > exp_dt:
+        return f"授权已过期: {exp}"
+    return None
 
 
 def _scope_excluded(rel: str, adir_rel: str | None, patterns: list[str]) -> bool:
@@ -303,18 +295,9 @@ def _compute_scope_report(adir: Path, slug: str, target_arg: str | None = None,
     if not auth_path.exists():
         raise AuditError("未找到授权记录（authorization.json），禁止进入 IMPLEMENT 或变更检查")
     auth = load_json(auth_path)
-    exp = auth.get("expires_at")
-    if exp:
-        try:
-            exp_dt = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
-        except ValueError:
-            exp_dt = None
-        if exp_dt is not None:
-            now_dt = datetime.now().astimezone()
-            if exp_dt.tzinfo is None:
-                exp_dt = exp_dt.replace(tzinfo=now_dt.tzinfo)
-            if now_dt > exp_dt:
-                raise AuditError(f"授权已过期: {exp}")
+    exp_err = _authorization_expiry_error(auth.get("expires_at"))
+    if exp_err:
+        raise AuditError(exp_err)
     baseline_path = adir / "baseline.json"
     if not baseline_path.exists():
         raise AuditError("缺少 baseline.json，请先运行 baseline 保存基线")
@@ -332,8 +315,8 @@ def _compute_scope_report(adir: Path, slug: str, target_arg: str | None = None,
     patterns = [str(p) for p in (exclude or []) if str(p).strip()]
 
     all_keys = sorted(set(old_all) | set(cur_all))
-    git_ign = _git_ignored_paths(target, all_keys)
-    ignored = sorted(r for r in all_keys if r in git_ign or _scope_excluded(r, adir_rel, patterns))
+    # 仅豁免工具自身档案目录 adir 与操作者显式 --exclude 声明项；绝不用 .gitignore 豁免源码写入
+    ignored = sorted(r for r in all_keys if _scope_excluded(r, adir_rel, patterns))
     ignored_set = set(ignored)
 
     # old/new 两侧按同一过滤规则过滤，避免基线中的 gitignored 文件在排除后被误判为 removed
@@ -352,6 +335,10 @@ def _compute_scope_report(adir: Path, slug: str, target_arg: str | None = None,
         "added": added, "modified": modified, "removed": removed,
         "violations": violations, "within_scope": within, "current_digest": digest,
         "ignored_count": len(ignored), "ignored_paths": ignored,
+        "scope_coverage_note": (
+            "对比口径与 baseline/walk_and_hash 一致（不含 IGNORE_DIRS 构建/依赖/缓存目录及符号链接）；"
+            "不以 .gitignore 豁免写入范围，仅排除工具自身 adir 与显式 --exclude 项（见 ignored_paths）"
+        ),
     }
 
 

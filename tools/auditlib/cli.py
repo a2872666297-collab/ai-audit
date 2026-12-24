@@ -112,6 +112,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("validate", help="校验报告与评分")
     p.add_argument("--slug", required=True)
     p.add_argument("--kind", choices=["audit", "implement"], default="audit")
+    p.add_argument("--exclude", action="append", default=[])
     p.set_defaults(func=cmd_validate)
 
     p = sub.add_parser("baseline", help="保存哈希基线")
