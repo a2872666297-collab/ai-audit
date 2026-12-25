@@ -70,6 +70,6 @@ python -m venv .rw-bench-venv
 
 `reference-result.json` 与 [`reference-result.md`](reference-result.md) 是作者在干净隔离环境（`uv run --no-project --with pytest`，Go 用绿色版 1.27.5 经 `--go-bin` 指定）上完整实跑 12 案例并加 `--strict` 通过（退出码 0）的参考快照（`recorded_by_author=true`，本机绝对路径已脱敏，所有指标数值原样保留），`ai_audit_commit` 字段记录了被测代码 commit。它供你与自己的复现结果对照，**不代替**你自己跑。
 
-## GitHub 官方 runner 公开运行（2026-12-24）
+## GitHub 官方 runner 公开运行（2026-12-25）
 
-[`.github/workflows/benchmark.yml`](../../.github/workflows/benchmark.yml) 在 release / 每月定时 / 手动触发时用 GitHub 官方 `ubuntu-latest` 实跑这 12 个案例，公开 Step Summary 与原始 JSON artifact。已成功运行：[run 51415150852](https://github.com/a2872666297-collab/ai-audit/actions/runs/51415150852)（commit `29fd82b`；Python 3.12.16、Go 1.27.5、Node v24.24.0）：**12/12、0 环境排除、好改动放行 6/6、坏改动抓出 6/6、与独立 ground truth 一致 12/12**。首次运行时 Node 24 默认 reporter 变化导致独立 TAP ground truth 解析漏计 3 例（被诚实记为 excluded、strict 失败）；已将 3 条 Node 案例命令显式加 `--test-reporter=tap` 并加回归断言后重跑成功。公开运行只代表确定性门禁层，不证明 LLM 语义评审或人工金标准。
+[`.github/workflows/benchmark.yml`](../../.github/workflows/benchmark.yml) 在 release / 每月定时 / 手动触发时用 GitHub 官方 `ubuntu-latest` 实跑这 12 个案例，公开 Step Summary 与原始 JSON artifact。已成功运行：[run 51810783532](https://github.com/a2872666297-collab/ai-audit/actions/runs/51810783532)（commit `3f9715f`；Python 3.12.16、Go 1.27.5、Node v24.24.0）：**12/12、0 环境排除、好改动放行 6/6、坏改动抓出 6/6、与独立 ground truth 一致 12/12**。首次运行时 Node 24 默认 reporter 变化导致独立 TAP ground truth 解析漏计 3 例（被诚实记为 excluded、strict 失败）；已将 3 条 Node 案例命令显式加 `--test-reporter=tap` 并加回归断言后重跑成功。公开运行只代表确定性门禁层，不证明 LLM 语义评审或人工金标准。
