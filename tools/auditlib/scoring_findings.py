@@ -200,6 +200,68 @@ def _evidence_id_set(adir: Path) -> set:
     return {e.get("id") for e in _load_evidence_lenient(adir / "evidence.jsonl") if e.get("id")}
 
 
+_REVIEW_CLOSURE_KEYS = ("closed_by_review", "verified_by", "verified_at")
+_CLOSURE_SIG_KEYS = ("title", "priority", "description", "evidence", "rules", "refutation", "category")
+
+
+def _finding_closure_sig(f: dict) -> str:
+    payload = {k: f.get(k) for k in _CLOSURE_SIG_KEYS}
+    return json.dumps(payload, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _explicit_clear_ids(raw_doc) -> set:
+    out = set()
+    if isinstance(raw_doc, dict):
+        for f in raw_doc.get("findings") or []:
+            if (isinstance(f, dict) and f.get("id") and isinstance(f.get("closed_by_review"), str)
+                    and f.get("closed_by_review").strip() == ""):
+                out.add(str(f.get("id")))
+    return out
+
+
+def _preserve_review_closure(old_doc, new_doc, explicit_clear_ids=None) -> list:
+    """重存 findings 时保留旧档案里已通过独立复核的关单关联。
+
+    仅当新提交的同 ID finding 状态仍为 fixed/closed、未显式给出 closed_by_review、
+    且复核相关字段（title/priority/description/evidence/rules/refutation/category）与旧记录一致时才沿用；
+    内容被改写后不再自动继承旧关单（需重新独立复核）。
+    显式 closed_by_review: "" 视为清空关单；显式非空新值永远优先。
+    """
+    preserved = []
+    explicit_clear_ids = explicit_clear_ids or set()
+    old_rows = old_doc.get("findings") if isinstance(old_doc, dict) else None
+    if not isinstance(old_rows, list):
+        return preserved
+    old_map = {str(f.get("id")): f for f in old_rows if isinstance(f, dict) and f.get("id")}
+    for f in new_doc.get("findings") or []:
+        if not isinstance(f, dict):
+            continue
+        fid = str(f.get("id"))
+        if fid in explicit_clear_ids:
+            f["closed_by_review"] = None
+            f["verified_by"] = ""
+            f["verified_at"] = ""
+            continue
+        old = old_map.get(fid)
+        if not old:
+            continue
+        same_content = _finding_closure_sig(f) == _finding_closure_sig(old)
+        carried_closure = False
+        if (same_content and f.get("status") in ("fixed", "closed") and not f.get("closed_by_review")
+                and old.get("closed_by_review")):
+            for k in _REVIEW_CLOSURE_KEYS:
+                if not f.get(k) and old.get(k):
+                    f[k] = old.get(k)
+            carried_closure = True
+        if same_content:
+            for k in ("found_by_review", "reopen_history"):
+                if not f.get(k) and old.get(k):
+                    f[k] = old.get(k)
+        if carried_closure:
+            preserved.append(fid)
+    return preserved
+
+
 def cmd_findings(args) -> int:
     home = home_dir(args)
     slug = slug_ok_or_raise(args.slug)
@@ -210,12 +272,21 @@ def cmd_findings(args) -> int:
     norm = _validate_findings_doc(doc, rubric, _evidence_id_set(adir), errors, warnings)
     if errors:
         raise AuditError("findings 校验失败: " + "; ".join(errors))
+    fpath = adir / "findings.json"
+    old_doc = None
+    if fpath.exists():
+        try:
+            old_doc = load_json(fpath)
+        except Exception:
+            old_doc = None
+    preserved = _preserve_review_closure(old_doc, norm, _explicit_clear_ids(doc)) if old_doc else []
     norm["slug"] = slug
     norm["saved_at"] = now_iso()
     # v0.5 起：findings.json 一旦经 auditkit 保存即启用独立复核关单门槛（fixed/closed 必须有 pass 复核记录）
     norm["review_gate"] = "v1"
-    write_json(adir / "findings.json", norm)
+    write_json(fpath, norm)
     print(json.dumps({"slug": slug, "summary": norm["summary"], "anti_patterns": len(norm["anti_patterns"]),
+                      "preserved_review_links": preserved,
                       "findings": [{"id": f["id"], "priority": f["priority"], "title": f["title"]} for f in norm["findings"]],
-                      "file": str(adir / "findings.json")}, ensure_ascii=False, indent=2))
+                      "file": str(fpath)}, ensure_ascii=False, indent=2))
     return 0

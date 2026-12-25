@@ -196,9 +196,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_consistency)
 
     # ---- V3 ----
-    p = sub.add_parser("authorize", help="记录 IMPLEMENT 授权（范围、路径、验收、授权人）")
+    p = sub.add_parser("authorize", help="记录 IMPLEMENT 授权（范围、路径、验收、授权人）或只读输出候选范围建议")
     p.add_argument("--slug", required=True)
-    p.add_argument("--entry", required=True)
+    p.add_argument("--entry", help="授权记录 JSON 文件路径（--suggest 时可省略）")
+    p.add_argument("--suggest", action="store_true", help="只读输出：按 baseline 与当前工作区差异建议 allowed_paths（不写授权）")
+    p.add_argument("--target")
+    p.add_argument("--exclude", action="append", default=[], metavar="PATTERN")
     p.set_defaults(func=cmd_authorize)
 
     p = sub.add_parser("plan", help="保存优化任务计划，并校验是否超出授权范围")

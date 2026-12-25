@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v1.16.0 — 2026-12-25
+
+针对多项目并行审计实战暴露的自身缺陷做一轮系统性修复（均由 tests/test_self_optimization_v116.py 回归覆盖）：
+
+- **deepchecks 新增 `structure_health` 结构健康线索段**（启发式，不计分、不改 complete 门槛）：`mechanical_split` 识别同目录同 stem 的 `*.part-NN.*` 机械拆分组；`duplicate_code` 用规范化 12 行滑窗（去空白/注释/import；命中窗口向后延伸为最大重复块并按出现区间去重（与已接受块重叠过半的候选组跳过），候选上限 400/组上限 50，超出标 `truncated`）发现跨文件重复代码块；机械拆分同样跳过隐藏/工具目录；`dead_code_candidates` 用代码标识符计数（含测试与同文件引用）列出零引用顶层定义候选；`line_count_gate_clues` 标注代码里的行数上限常量/比较；重复/死代码扫描跳过隐藏/工具目录（如 `.workbuddy`、`.agents` 等以 `.` 开头的目录段）与 `data/tmp`、`.pytest*` 等测试临时副本目录，`groups` 仅列前 20 条并带 `truncated` 标记；非代码 part 文件按实际读文件行数计 `lines_total`；JS `export` 导出项、Python 装饰器入口与 `__all__` 公开项不当作零引用候选；重复/零引用/机械拆分/行数门禁扫描统一跳过 `solution-package`、`archive`、`backup`、`vendor` 等交付副本/归档目录；`cmd_deepchecks` 摘要与 `ai_bridge precheck` cues 同步输出，并明确“不得为过行数硬线机械拆文件”。
+- **IMPLEMENT 范围校验降噪（显式声明，不靠 .gitignore）**：`authorize` 的 entry 支持可选 `runtime_excludes`（项目内相对路径通配，如 `logs/*`），`_compute_scope_report` 将其与 `--exclude` 一起作为显式豁免项并在 `runtime_excludes_applied`/`ignored_paths` 透明列出；报告新增 `suggested_excludes`（按越界目录给出 `dir/*` 候选模式）；`validate --kind implement` 越界错误附建议排除模式与补记授权提示，未关单低优先级告警按实际优先级显示（仅 P3 不再写 P2/P3）；`runtime_excludes` 拒绝无差别通配（`*`/`**`）及与 `allowed_paths` 重叠的模式，`validate` 会披露所应用的 `runtime_excludes`，若豁免源码类文件（`ignored_source_like`：按代码扩展名 + 无/冷门扩展名读前 4KB 内容嗅探识别，限流 120 个文件）则告警；建议排除不给含源码扩展名的目录；`authorize --suggest` 继承既有授权的 `runtime_excludes`。
+- **`authorize --suggest` 只读授权草稿**：按 baseline 与当前工作区差异输出候选 `allowed_paths`（支持 `--target`/`--exclude`，绝不写授权文件），解决新一轮工作漏记授权后 validate 报越界的空转。
+- **`findings` 重存保留复核关单关联**：增补 findings 时仅当同 ID finding 状态仍 fixed/closed 且复核相关字段（title/priority/description/evidence/rules/refutation/category）与旧记录一致时，才沿用旧 `closed_by_review`/`verified_by`/`verified_at`/`found_by_review`/`reopen_history`；内容被改写后不再继承旧关单，显式 `closed_by_review: ""` 视为清空，显式非空新值优先；输出 `preserved_review_links`。
+- **precheck 同目标历史 slug 提示**：`ai_bridge precheck` 扫描 audits/ 下同目标的其他历史 slug 档案并写入 `other_slugs_for_target` 与 cues，提示沿用当前 slug、勿混用旧结论。
+- **`auditkit housekeeping` 新子命令**：只读列出/可选归档 audits/ 下明显测试压测遗留目录（默认演练；`--apply` 移入 `audits/_trash/` 带 manifest；registry 登记 slug 无论目标是否存在一律保护，带任何真实审计阶段产物标记（report/scores/findings/reviews/authorization/baseline 或 scan/profile/precheck/checks/graph/deepchecks/injection-scan/agentchecks/manifest 等）的目录一律不列为候选（因此直接 `scan --slug` 创建、未走 precheck 的档案也受保护），registry 不可解析或 targets/slugs 字段类型非法时一律拒绝执行，时间戳精确到微秒防同秒覆盖 manifest；--apply 前建议先人工核对候选）。
+- **文档/技能/流程**：`AGENTS.md` 补 structure_health 反证要求、runtime_excludes 与 authorize --suggest 用法、并行子会话派发前检查最新技能版本/Goal 是否真正启用/每会话独立 slug；`docs/命令参考.md` 与 `skills/ai-audit/SKILL.md`（1.16.0）同步。
+
 ## v1.15.3 — 2026-12-24
 
 按外部评审意见经实测核实后修复三个本地代码缺陷（先按「修，不要给我写方案，你直接干」完成本地修复与两轮独立复核，再经用户「提交推送 公开版上传」指令同步版本号 `1.15.3` 并发布公开版）：

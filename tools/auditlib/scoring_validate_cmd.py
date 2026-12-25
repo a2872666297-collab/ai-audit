@@ -95,16 +95,37 @@ def _validate_implement_kind(home: Path, adir: Path, slug: str, args) -> tuple[l
                 and f.get("priority") in ("P0", "P1")]
     if open_p01:
         errors.append("存在未关单的 P0/P1 发现，不得通过 IMPLEMENT 交付校验: " + ", ".join(open_p01))
-    open_low = [str(f.get("id")) for f in fdoc["findings"]
-                if isinstance(f, dict) and f.get("status") not in ("fixed", "closed")
-                and f.get("priority") not in ("P0", "P1")]
+    open_low_items = [f for f in fdoc["findings"]
+                      if isinstance(f, dict) and f.get("status") not in ("fixed", "closed")
+                      and f.get("priority") not in ("P0", "P1")]
+    open_low = [str(f.get("id")) for f in open_low_items]
     if open_low:
-        warnings.append("仍有未关单的 P2/P3 发现（仅告警，请确认已在报告中说明）: " + ", ".join(open_low))
+        low_prios = sorted({str(f.get("priority")) for f in open_low_items if f.get("priority")})
+        label = "/".join(low_prios) if low_prios else "P2/P3"
+        warnings.append(f"仍有未关单的 {label} 发现（仅告警，请确认已在报告中说明）: " + ", ".join(open_low))
 
     try:
         scope_rep = _compute_scope_report(adir, slug, getattr(args, "target", None), exclude=getattr(args, "exclude", None))
         if not scope_rep["within_scope"]:
-            errors.append("存在超出授权范围的变更文件（越界）: " + ", ".join(scope_rep["violations"]))
+            msg = "存在超出授权范围的变更文件（越界）: " + ", ".join(scope_rep["violations"])
+            sugg = scope_rep.get("suggested_excludes") or []
+            if sugg:
+                msg += ("；若属测试/定时任务运行期产物，请重新运行 auditkit authorize --entry 在 entry.runtime_excludes 中声明"
+                        "（不要手改 authorization.json），或在 validate/apply-check 加 --exclude <模式> 重跑（建议模式: "
+                        + ", ".join(sugg) + "；仅作提示，不会自动豁免）")
+            msg += ("；若属新一轮工作尚未登记授权，可运行 auditkit authorize --slug " + slug
+                    + " --suggest 查看候选 allowed_paths 后补记授权")
+            errors.append(msg)
+        else:
+            applied = scope_rep.get("runtime_excludes_applied") or []
+            src_like = scope_rep.get("ignored_source_like") or []
+            if src_like:
+                warnings.append("runtime_excludes " + (", ".join(applied) or "(见 ignored_paths)")
+                                + f" 豁免了 {len(src_like)} 个源码类文件（ignored_source_like: "
+                                + ", ".join(src_like[:8]) + "）；请确认不是用运行期排除隐藏源码改动，必要时改用 allowed_paths 明示授权")
+            elif applied:
+                warnings.append("已按授权声明的 runtime_excludes 豁免运行期产物: " + ", ".join(applied)
+                                + f"（ignored_count={scope_rep.get('ignored_count', 0)}，见 ignored_paths）")
     except AuditError as exc:
         errors.append(f"授权范围现场复算失败: {exc}")
 

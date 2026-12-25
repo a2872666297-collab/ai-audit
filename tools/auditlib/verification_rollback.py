@@ -16,12 +16,13 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 from .core import (
-    AuditError, _instrument_hashes, _norm_rel_path, _target_for_slug, audit_dir, find_secret_matches,
+    AuditError, CODE_EXTS, _instrument_hashes, _norm_rel_path, _target_for_slug, audit_dir, find_secret_matches,
     home_dir, is_secret_like_name, iter_files, load_json, now_iso, read_text, redact_text,
     resolve_target, safe_join, safe_relative_path, scan_file_secret_rules, sha256_file, sha256_text,
     slug_ok_or_raise, walk_and_hash, write_json,
 )
 from .verification_auth import _backup_tag_or_raise, _manifest_path, _path_allowed, _validate_rule_path  # noqa: F401
+from .scope_hints import _classify_ignored_source_like, _suggest_excludes  # noqa: F401
 
 
 
@@ -285,7 +286,7 @@ def _scope_excluded(rel: str, adir_rel: str | None, patterns: list[str]) -> bool
     rel = rel.replace("\\", "/")
     if adir_rel and (rel == adir_rel or rel.startswith(adir_rel + "/")):
         return True
-    return any(fnmatch.fnmatchcase(rel, pat.replace("\\", "/")) for pat in patterns)
+    return any(fnmatch.fnmatch(rel, pat.replace("\\", "/")) for pat in patterns)
 
 
 def _compute_scope_report(adir: Path, slug: str, target_arg: str | None = None,
@@ -312,7 +313,14 @@ def _compute_scope_report(adir: Path, slug: str, target_arg: str | None = None,
         adir_rel = adir.resolve().relative_to(target.resolve()).as_posix()
     except (ValueError, OSError):
         adir_rel = None
-    patterns = [str(p) for p in (exclude or []) if str(p).strip()]
+    explicit_patterns = [str(p) for p in (exclude or []) if str(p).strip()]
+    raw_rx = auth.get("runtime_excludes")
+    if raw_rx is None:
+        raw_rx = []
+    if not isinstance(raw_rx, list) or any(not isinstance(x, str) for x in raw_rx):
+        raise AuditError("authorization.json 的 runtime_excludes 必须是字符串数组")
+    auth_runtime_excludes = [p.strip() for p in raw_rx if p.strip()]
+    patterns = explicit_patterns + [p for p in auth_runtime_excludes if p not in explicit_patterns]
 
     all_keys = sorted(set(old_all) | set(cur_all))
     # 仅豁免工具自身档案目录 adir 与操作者显式 --exclude 声明项；绝不用 .gitignore 豁免源码写入
@@ -334,10 +342,13 @@ def _compute_scope_report(adir: Path, slug: str, target_arg: str | None = None,
         "allowed_paths": rules, "counts": {"added": len(added), "modified": len(modified), "removed": len(removed)},
         "added": added, "modified": modified, "removed": removed,
         "violations": violations, "within_scope": within, "current_digest": digest,
+        "runtime_excludes_applied": auth_runtime_excludes,
+        "suggested_excludes": _suggest_excludes(violations),
         "ignored_count": len(ignored), "ignored_paths": ignored,
+        "ignored_source_like": _classify_ignored_source_like(target, ignored),
         "scope_coverage_note": (
             "对比口径与 baseline/walk_and_hash 一致（不含 IGNORE_DIRS 构建/依赖/缓存目录及符号链接）；"
-            "不以 .gitignore 豁免写入范围，仅排除工具自身 adir 与显式 --exclude 项（见 ignored_paths）"
+            "不以 .gitignore 豁免写入范围，仅排除工具自身 adir、显式 --exclude 项与 authorization.runtime_excludes 声明项（见 ignored_paths）"
         ),
     }
 

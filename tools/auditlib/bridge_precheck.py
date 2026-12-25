@@ -5,9 +5,10 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
-from .core import _active_flags, home_dir, load_json, now_iso, write_json
+from .core import _active_flags, home_dir, load_json, now_iso, resolve_target, write_json
 from .audit_scan import cmd_scan
 from .audit_profile import cmd_flags
 from .audit_graph import cmd_graph, cmd_checks
@@ -16,6 +17,35 @@ from .bridge_common import (
     AI_AUDIT_HOME, find_import_cycles, quiet_call, register_target, resolve_workspace_target,
     ensure_target_registered, interprocess_lock, target_digest,
 )
+
+
+def _other_slugs_for_target(home: Path, slug: str, target: Path) -> list:
+    """找出同一目标在 audits/ 下遗留的其他 slug 档案（旧归档/重复 slug），只读提示不自动改写。"""
+    out = []
+    audits_dir = home / "audits"
+    if not audits_dir.is_dir():
+        return out
+    want = os.path.normcase(os.path.normpath(str(target)))
+    for d in sorted(audits_dir.iterdir()):
+        if not d.is_dir() or d.name == slug or d.name.startswith(".") or d.name.startswith("_"):
+            continue
+        pj = d / "profile.json"
+        if not pj.exists():
+            continue
+        try:
+            prof = load_json(pj)
+        except Exception:
+            continue
+        t = prof.get("target") if isinstance(prof, dict) else None
+        if not isinstance(t, str) or not t.strip():
+            continue
+        try:
+            tt = os.path.normcase(os.path.normpath(str(resolve_target(t))))
+        except Exception:
+            tt = os.path.normcase(os.path.normpath(str(t)))  # 目标已不存在的旧 profile 也照常提示
+        if tt == want:
+            out.append(d.name)
+    return out
 
 
 def run_precheck(home: Path, target_arg: str | None = None, slug_arg: str | None = None) -> dict:
@@ -65,6 +95,22 @@ def run_precheck(home: Path, target_arg: str | None = None, slug_arg: str | None
             cues.append(f"文档声明了 {len(doc_cmds)} 条验真/自检命令（可在用户确认后实跑验证）")
         if cc.get("cues"):
             cues.append(f"复杂度成本线索 {len(cc['cues'])} 条（模块数/门禁数/指令面/验证耗时）")
+        sh = dc.get("structure_health") or {}
+        mech = sh.get("mechanical_split") or {}
+        dup = sh.get("duplicate_code") or {}
+        dead = sh.get("dead_code_candidates") or {}
+        lg = sh.get("line_count_gate_clues") or {}
+        if mech.get("group_count"):
+            cues.append(f"结构线索: 发现 {mech['group_count']} 组 *.part-NN 机械拆分文件（{mech.get('file_count')} 个文件/{mech.get('lines_total')} 行）")
+        if dup.get("group_count"):
+            cues.append(f"结构线索: 发现 {dup['group_count']} 组 ≥{dup.get('window_lines', 12)} 行重复代码块（启发式，需反证）")
+        if dead.get("candidate_count"):
+            cues.append(f"结构线索: {dead['candidate_count']} 个顶层定义疑似零引用（启发式，需反证）")
+        if lg.get("hit_count"):
+            cues.append(f"结构线索: 发现 {lg['hit_count']} 处行数上限常量/比较（勿把行数当唯一复杂度代理）")
+        other_slugs = _other_slugs_for_target(home, slug, target)
+        if other_slugs:
+            cues.append(f"同一目标还存在其他历史 slug 档案: {', '.join(other_slugs[:5])}（可能为旧档案，请沿用当前 slug 且勿混用旧结论）")
 
         summary = {
             "schema": "precheck/v1",
@@ -91,6 +137,13 @@ def run_precheck(home: Path, target_arg: str | None = None, slug_arg: str | None
             },
             "delivery_index_found": bool(di.get("index_found")),
             "complexity_cues": cc.get("cues") or [],
+            "structure_health": {
+                "mechanical_split": {"group_count": mech.get("group_count", 0), "file_count": mech.get("file_count", 0), "lines_total": mech.get("lines_total", 0)},
+                "duplicate_code_groups": dup.get("group_count", 0),
+                "dead_code_candidate_count": dead.get("candidate_count", 0),
+                "line_count_gate_clue_count": lg.get("hit_count", 0),
+            },
+            "other_slugs_for_target": other_slugs,
             "documented_verify_commands": [c.get("command") for c in doc_cmds[:5]],
             "cues": cues,
             "note": "本预检只做确定性静态检查，不直接给 A/B/C/S 分数；完整评分需按 AGENTS.md 流程取证评级并经 score/validate",

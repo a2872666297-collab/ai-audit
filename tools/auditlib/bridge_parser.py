@@ -8,6 +8,7 @@ from .bridge_precheck import cmd_precheck
 from .bridge_review_cmd import cmd_review_change
 from .bridge_integrate import cmd_integrate
 from .change_external import cmd_external_review
+from .housekeeping import cmd_housekeeping
 
 
 def add_bridge_parsers(sub) -> None:
@@ -87,3 +88,7 @@ def add_bridge_parsers(sub) -> None:
         sp.add_argument("--shim-dir", help="自定义终端脚本目录（默认 ~/.local/bin）")
         sp.add_argument("--python", help="指定用于快捷脚本/MCP 的 Python 解释器路径")
         sp.add_argument("--client", default="generic", help="print-mcp-config 格式：generic / workbuddy / claude / codex / kimi")
+
+    hk = sub.add_parser("housekeeping", help="列出/归档 audits/ 下明显测试压测遗留目录（默认只读演练，不碰 registry 登记 slug）")
+    hk.add_argument("--apply", action="store_true", help="把候选目录移动到 audits/_trash/trash-<时间戳>/ 并写 manifest（可手动移回还原）")
+    hk.set_defaults(func=cmd_housekeeping)

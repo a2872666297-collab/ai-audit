@@ -48,11 +48,88 @@ def _path_allowed(rel: str, rules: list) -> bool:
     return False
 
 
+_UNIVERSAL_RUNTIME_EXCLUDES = {"*", "**", "**/*", "*/**", "/*", "**/**"}
+
+
+def _runtime_exclude_problem(pat: str, allowed: list) -> str | None:
+    """拒绝无差别通配或覆盖 allowed_paths 的 runtime_excludes，防止用运行期排除悄悄藏掉源码改动。"""
+    p = _norm_rel_path(pat)
+    if p in _UNIVERSAL_RUNTIME_EXCLUDES or p.rstrip("/") in ("*", "**"):
+        return f"runtime_excludes 不允许无差别通配: {pat}"
+    for rule in allowed or []:
+        r = _norm_rel_path(rule)
+        if not r:
+            continue
+        r_core = r.rstrip("/")
+        if fnmatch.fnmatch(r_core, p) or fnmatch.fnmatch(r_core + "/x", p) or r_core == p:
+            return f"runtime_excludes 与 allowed_paths 重叠（不得豁免已授权改动的路径）: {pat} 覆盖 {rule}"
+    return None
+
+
+def _scope_suggest(home: Path, slug: str, args) -> dict:
+    """只读生成授权范围建议：按 baseline 与当前工作区差异列出候选 allowed_paths（不写授权）。"""
+    adir = audit_dir(home, slug)
+    baseline_path = adir / "baseline.json"
+    if not baseline_path.exists():
+        raise AuditError("缺少 baseline.json，无法给出授权范围建议（请先运行 baseline）")
+    baseline = load_json(baseline_path)
+    target = resolve_target(getattr(args, "target", None) or baseline["target"])
+    files_info, _, _ = walk_and_hash(target)
+    old_all = {r.replace("\\", "/"): h for r, h in (baseline.get("files") or {}).items()}
+    cur_all = {r.replace("\\", "/"): info["sha256"] for r, info in files_info.items()}
+    adir_rel = None
+    try:
+        adir_rel = adir.resolve().relative_to(target.resolve()).as_posix()
+    except (ValueError, OSError):
+        adir_rel = None
+    patterns = [str(p) for p in (getattr(args, "exclude", None) or []) if str(p).strip()]
+    # 与 _compute_scope_report 一致：已授权声明的 runtime_excludes 同样视为豁免，不重复建议为 allowed_paths
+    auth_path = adir / "authorization.json"
+    if auth_path.exists():
+        try:
+            auth_doc = load_json(auth_path)
+        except Exception:
+            auth_doc = {}
+        rx = auth_doc.get("runtime_excludes") if isinstance(auth_doc, dict) else None
+        if isinstance(rx, list):
+            for p in rx:
+                if isinstance(p, str) and p.strip() and p not in patterns:
+                    patterns.append(p)
+
+    def _skip(rel: str) -> bool:
+        if adir_rel and (rel == adir_rel or rel.startswith(adir_rel + "/")):
+            return True
+        return any(fnmatch.fnmatchcase(rel, p.replace("\\", "/")) for p in patterns)
+
+    old = {r: h for r, h in old_all.items() if not _skip(r)}
+    new = {r: h for r, h in cur_all.items() if not _skip(r)}
+    added = sorted(set(new) - set(old))
+    removed = sorted(set(old) - set(new))
+    modified = sorted(r for r in (set(new) & set(old)) if new[r] != old[r])
+    changed = sorted(set(added) | set(modified) | set(removed))
+    return {
+        "slug": slug, "mode": "suggest", "suggestion_only": True, "target": str(target),
+        "generated_at": now_iso(),
+        "counts": {"added": len(added), "modified": len(modified), "removed": len(removed)},
+        "suggested_allowed_paths": changed[:400], "truncated": len(changed) > 400,
+        "removed_paths": removed[:100],
+        "note": ("以上为按 baseline 与当前工作区差异生成的候选 allowed_paths（只读建议，不写授权）；"
+                 "请人工剔除不应授权的文件后写入 authorize 的 entry，再用 auditkit authorize --entry 记录；"
+                 "未跟踪运行期产物建议改用 entry.runtime_excludes 或在命令上加 --exclude，不要授权为源码路径。"),
+    }
+
+
 def cmd_authorize(args) -> int:
     home = home_dir(args)
     slug = slug_ok_or_raise(args.slug)
+    if getattr(args, "suggest", False):
+        print(json.dumps(_scope_suggest(home, slug, args), ensure_ascii=False, indent=2))
+        return 0
     adir = audit_dir(home, slug)
-    entry = load_json(Path(args.entry).resolve())
+    entry_path = getattr(args, "entry", None)
+    if not entry_path:
+        raise AuditError("authorize 需要 --entry FILE 或 --suggest")
+    entry = load_json(Path(entry_path).resolve())
     if not isinstance(entry, dict):
         raise AuditError("授权记录必须是 JSON 对象")
     scope = str(entry.get("scope") or "").strip()
@@ -62,6 +139,20 @@ def cmd_authorize(args) -> int:
     if not isinstance(raw_paths, list) or not raw_paths:
         raise AuditError("授权记录必须提供非空的 allowed_paths 数组")
     allowed = [_validate_rule_path(x) for x in raw_paths]
+    raw_runtime = entry.get("runtime_excludes")
+    if raw_runtime is None:
+        raw_runtime = []
+    if not isinstance(raw_runtime, list) or any(not isinstance(x, str) for x in raw_runtime):
+        raise AuditError("runtime_excludes 必须是字符串数组（项目内相对路径通配，如 logs/*）")
+    runtime_excludes = []
+    for x in raw_runtime:
+        if not x.strip():
+            continue
+        norm_x = _validate_rule_path(x)
+        problem = _runtime_exclude_problem(norm_x, allowed)
+        if problem:
+            raise AuditError(problem)
+        runtime_excludes.append(norm_x)
     acc = entry.get("acceptance")
     if isinstance(acc, str):
         acc = [acc] if acc.strip() else []
@@ -84,6 +175,7 @@ def cmd_authorize(args) -> int:
     record = {
         "authorization_id": "auth-" + datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6],
         "slug": slug, "granted_at": now_iso(), "scope": scope, "allowed_paths": allowed,
+        "runtime_excludes": runtime_excludes,
         "acceptance": acc, "authorized_by": by, "expires_at": expires_at,
         "rollback_point": entry.get("rollback_point"), "note": entry.get("note", ""),
     }
