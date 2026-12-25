@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="ai-audit — Evidence-driven engineering audit for AI-built projects">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="0.55" stop-color="#101b31"/>
+      <stop offset="1" stop-color="#0d1320"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.5" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="headline" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#7dd3fc"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="1280" height="400" rx="28" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1280" height="400" rx="28" fill="url(#grid)"/>
+  <circle cx="1120" cy="30" r="220" fill="#38bdf8" fill-opacity="0.10"/>
+  <circle cx="140" cy="380" r="210" fill="#818cf8" fill-opacity="0.12"/>
+  <rect x="0.75" y="0.75" width="1278.5" height="398.5" rx="27.25" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.5"/>
+  <g transform="translate(78,82)">
+    <polygon points="102,8 176,50 176,134 102,176 28,134 28,50" fill="#0f1b33" fill-opacity="0.82" stroke="url(#accent)" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="102" cy="92" r="42" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="5 7"/>
+    <path d="M78 94 L96 112 L128 74" fill="none" stroke="#34d399" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="28" cy="50" r="6" fill="#38bdf8"/>
+    <circle cx="176" cy="134" r="6" fill="#818cf8"/>
+    <circle cx="176" cy="50" r="4" fill="#34d399" fill-opacity="0.9"/>
+  </g>
+  <text x="312" y="112" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="4.2" fill="#7dd3fc">EVIDENCE-DRIVEN ENGINEERING AUDIT</text>
+  <text x="310" y="184" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="50" font-weight="800" letter-spacing="-1.2" fill="url(#headline)">From “it works” to “we can trust it.”</text>
+  <text x="312" y="240" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" fill="#cbd5e1">Audit · minimal change · sandboxed verification · safe open-source for AI-built projects.</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" fill="#e2e8f0" text-anchor="middle">
+    <rect x="312" y="286" width="86" height="40" rx="20" fill="#1e293b" stroke="#334155"/>
+    <text x="355" y="312">AUDIT</text>
+    <rect x="414" y="286" width="78" height="40" rx="20" fill="#1e293b" stroke="#334155"/>
+    <text x="453" y="312">PLAN</text>
+    <rect x="508" y="286" width="118" height="40" rx="20" fill="#1e293b" stroke="#334155"/>
+    <text x="567" y="312">IMPLEMENT</text>
+    <rect x="642" y="286" width="96" height="40" rx="20" fill="#1e293b" stroke="#334155"/>
+    <text x="690" y="312">VERIFY</text>
+    <rect x="764" y="286" width="206" height="40" rx="20" fill="#172554" stroke="#38bdf8" stroke-opacity="0.45"/>
+    <text x="867" y="312" fill="#bae6fd">SKILL · CLI · MCP</text>
+  </g>
+  <text x="312" y="362" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#94a3b8">Traceable evidence · Human-in-the-loop · Minimal necessary change</text>
+  <text x="1240" y="362" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#64748b">v1.17.0</text>
+</svg>

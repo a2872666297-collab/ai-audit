@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a reproducible bug in ai-audit itself (not in an audited project)
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "请不要贴出密钥、私有路径或真实用户数据。安全漏洞请走 Security Advisories（见 SECURITY.md）。"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and the expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, fixture layout, or a minimal repository if possible.
+      placeholder: |
+        1. Run `python tools/auditkit.py ...`
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ai-audit version / commit
+      placeholder: "v1.17.0 or commit SHA"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, harness (CLI / Skill / MCP)"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output (redacted)
+      description: Paste only redacted JSON/text; never include secrets.
+      render: text
+    validations:
+      required: false

@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an improvement grounded in a real project or workflow
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What real problem are you trying to solve?
+      description: Describe the project/workflow and what is missing or painful today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should ai-audit do? Include a simpler alternative if you see one.
+    validations:
+      required: true
+  - type: textarea
+    id: why-not-existing
+    attributes:
+      label: Why existing commands/checks are not enough
+      description: e.g. precheck, deepchecks, review-change, intake. Optional but helpful.
+    validations:
+      required: false
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence or references
+      description: Public links, benchmark observations, or examples. External pages are treated as untrusted input.
+    validations:
+      required: false
