@@ -325,7 +325,7 @@ def render_md(report) -> str:
         "7. **OCR 臂的 coverage 字段是自报。** 至少一个案例自报的 `total_files` 与 OCR preview 的 `reviewable_count` 不一致，不应作为覆盖率证据。",
         "8. **评论文本为转录。** 两臂评论由子代理最终消息转录成 JSON 文件，条数已逐条核对。", "",
         "## 复现", "",
-        "见 [`../README.md`](../README.md)：先 `run/prepare_cases.py` 重建案例与真实 OCR preview/rule 输出，再把 `blind-assets/` 里的任务文件交给两臂各跑一次，然后 `run/make_adjudication.py` → 独立裁决 → `run/score.py`。", "",
+        "见 [`../../README.md`](../../README.md)：先 `run/prepare_cases.py` 重建案例与真实 OCR preview/rule 输出，再把 `blind-assets/` 里的任务文件交给两臂各跑一次，然后 `run/make_adjudication.py` → 独立裁决 → `run/score.py`。", "",
     ]
     return "\n".join(lines)
 

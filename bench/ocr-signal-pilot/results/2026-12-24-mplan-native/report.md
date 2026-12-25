@@ -71,7 +71,7 @@
 
 ## 复现与计分
 
-前置脚本见 [`../README.md`](../README.md)。本实验已落盘的运行与裁决文件不重新生成，仅用只读脚本复算报告：
+前置脚本见 [`../../README.md`](../../README.md)。本实验已落盘的运行与裁决文件不重新生成，仅用只读脚本复算报告：
 
 ```bash
 python bench/ocr-signal-pilot/run/score_native_experiment.py --results bench/ocr-signal-pilot/results/<本目录名>

@@ -67,4 +67,4 @@
 
 ## 复现
 
-见 [`../README.md`](../README.md)：先 `run/prepare_cases.py` 重建案例与真实 OCR preview/rule 输出，再把 `blind-assets/` 里的任务文件交给两臂各跑一次，然后 `run/make_adjudication.py` → 独立裁决 → `run/score.py`。
+见 [`../../README.md`](../../README.md)：先 `run/prepare_cases.py` 重建案例与真实 OCR preview/rule 输出，再把 `blind-assets/` 里的任务文件交给两臂各跑一次，然后 `run/make_adjudication.py` → 独立裁决 → `run/score.py`。
