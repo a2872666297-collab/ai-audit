@@ -160,6 +160,7 @@ flowchart TB
 ## Explicit non-goals
 
 - Not an AI security audit, network security audit, penetration test or compliance certification; secret/path/injection clues are only an engineering baseline.
+- Not an agent runtime or general-purpose agent harness: it does not run, orchestrate or host agents, nor collect agent trajectories. It is invoked by a host harness as a Skill / CLI / MCP / GitHub Action, while `agent_practice` / `agentchecks` provide read-only clues only.
 - Never decides to change code, merge, rewrite rules from web pages, or open-source a private project on its own.
 - Does not claim A/B/C/S scores are certified against a human gold standard, nor that any scanner guarantees zero leakage.
 - No web console, database, message queue, vector store or paid-model calls; the deterministic core uses only the Python standard library.
@@ -173,6 +174,7 @@ flowchart TB
 | Specialized workflows (coding-agent guardrails, acceptance, authorized implementation, teaching/incremental, intake, cross-environment) | [`docs/专项规程.md`](docs/专项规程.md) |
 | Architecture and trade-offs | [`docs/架构设计报告.md`](docs/架构设计报告.md) · [`PROJECT.md`](PROJECT.md) |
 | Worked case studies | [`docs/案例-下载目录整理器.md`](docs/案例-下载目录整理器.md) · [`docs/案例-真实项目审计.md`](docs/案例-真实项目审计.md) |
+| Agent / Harness read-only self-check checklist | [`docs/Agent-Harness自检清单.md`](docs/Agent-Harness自检清单.md) |
 | Change review, SARIF and GitHub Action | [`docs/SARIF与GitHubAction.md`](docs/SARIF与GitHubAction.md) |
 | Replay of the four loops | [`docs/四条主闭环复验.md`](docs/四条主闭环复验.md) |
 | External reviews, responses and adoption boundaries | [`docs/外部评审与回应.md`](docs/外部评审与回应.md) · [`docs/竞品吸收-首版.md`](docs/竞品吸收-首版.md) |

@@ -160,6 +160,7 @@ flowchart TB
 ## 明确不做什么
 
 - 不是 AI 安全审计 / 网络安全审计 / 渗透测试 / 合规认证；密钥、路径、注入线索检查只是工程安全底线。
+- 不是 Agent runtime 或通用 Agent Harness：不运行、编排或托管 Agent，也不采集 Agent 轨迹；自身作为 Skill / CLI / MCP / GitHub Action 被宿主 harness 调用，`agent_practice` / `agentchecks` 只提供只读线索。
 - 不替用户自动决定改代码或自动合并；不自动抓网页改规则；不自动把私有项目公开。
 - 不宣称 A/B/C/S 主观评分已被人工金标准认证；不宣称任何扫描器能保证开源零泄漏。
 - 不建 Web 控制台、数据库、消息队列、向量库、付费模型调用；核心确定性工具只用 Python 标准库。
@@ -173,6 +174,7 @@ flowchart TB
 | 专项流程（编码 Agent 护栏、验收、授权实施、教学/增量、intake、跨环境） | [`docs/专项规程.md`](docs/专项规程.md) |
 | 架构设计与取舍 | [`docs/架构设计报告.md`](docs/架构设计报告.md) · [`PROJECT.md`](PROJECT.md) |
 | 真实案例 | [`docs/案例-下载目录整理器.md`](docs/案例-下载目录整理器.md) · [`docs/案例-真实项目审计.md`](docs/案例-真实项目审计.md) |
+| Agent / Harness 只读自检清单 | [`docs/Agent-Harness自检清单.md`](docs/Agent-Harness自检清单.md) |
 | 改动评审与 SARIF / GitHub Action | [`docs/SARIF与GitHubAction.md`](docs/SARIF与GitHubAction.md) |
 | 四条主闭环复验记录 | [`docs/四条主闭环复验.md`](docs/四条主闭环复验.md) |
 | 外部评审、回应与吸收边界 | [`docs/外部评审与回应.md`](docs/外部评审与回应.md) · [`docs/竞品吸收-首版.md`](docs/竞品吸收-首版.md) |
