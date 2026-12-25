@@ -67,6 +67,17 @@ flowchart LR
 
 Replayable commands, real outputs and boundaries for each loop: [`docs/四条主闭环复验.md`](docs/四条主闭环复验.md) (Chinese).
 
+## Cases and data
+
+Public summaries of two real audits (project names and business identifiers anonymized; raw audit archives under `audits/<slug>/` are not published):
+
+| Case | Scale | A / B / C / S | Coverage and evidence | Outcome |
+|---|---|---|---|---|
+| An e-commerce product-selection automation workflow (anonymized; 8 rounds of audit + authorized fixes + independent review) | ~690 production modules, 2,770 offline tests, 12-step gate | 69.5 / 68.5 / 95.0 / 72.9 (high-risk preset 45/40/15) | A 69/69 items; B 10/10 criteria, 4/4 samples; 100 evidence entries (E0 2 / E1 18 / E2 56 / E3 24) | 21 findings all closed or fixed, 0 open P0/P1/P2; 84 oversized files split to 0; untested targets 67→0; B 58.3→68.5 |
+| ai-audit self-audit (dogfooding) | 46 checks, 6 acceptance criteria | 75.0 / 75.0 / 100.0 / 78.8 (lightweight preset 35/50/15) | A 46/46 items; B 6/6 criteria, 5 fresh samples | 18 findings; 0 open P0/P1/P2; 4-matrix CI 380 passed / 1 skipped; first pass 73.6 → 78.8 |
+
+Full process, scoring rules, independent review and limits: [`docs/案例-真实项目审计.md`](docs/案例-真实项目审计.md) (Chinese). Minimal-change walkthrough: [`docs/案例-下载目录整理器.md`](docs/案例-下载目录整理器.md).
+
 ## Quick start (60 seconds)
 
 ```bash
@@ -161,7 +172,7 @@ flowchart TB
 | All commands, parameters and data formats | [`docs/命令参考.md`](docs/命令参考.md) |
 | Specialized workflows (coding-agent guardrails, acceptance, authorized implementation, teaching/incremental, intake, cross-environment) | [`docs/专项规程.md`](docs/专项规程.md) |
 | Architecture and trade-offs | [`docs/架构设计报告.md`](docs/架构设计报告.md) · [`PROJECT.md`](PROJECT.md) |
-| Worked case study | [`docs/案例-下载目录整理器.md`](docs/案例-下载目录整理器.md) |
+| Worked case studies | [`docs/案例-下载目录整理器.md`](docs/案例-下载目录整理器.md) · [`docs/案例-真实项目审计.md`](docs/案例-真实项目审计.md) |
 | Change review, SARIF and GitHub Action | [`docs/SARIF与GitHubAction.md`](docs/SARIF与GitHubAction.md) |
 | Replay of the four loops | [`docs/四条主闭环复验.md`](docs/四条主闭环复验.md) |
 | External reviews, responses and adoption boundaries | [`docs/外部评审与回应.md`](docs/外部评审与回应.md) · [`docs/竞品吸收-首版.md`](docs/竞品吸收-首版.md) |
