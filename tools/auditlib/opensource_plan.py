@@ -11,14 +11,25 @@ import stat
 from pathlib import Path
 
 from .core import AuditError, SECRET_RULES, is_secret_like_name
-from .opensource_scan_base import DEFAULT_EXCLUDE_DIRS, DEFAULT_MAX_FILE_MB, MIB, _LOCAL_PATH_RULES, _PLACEHOLDER_HOME_NAMES, _default_file_excluded, _finding_allowed, _gitignore_match, _is_sensitive_dir, _is_sensitive_file, _link_reason, _local_path_mask, _looks_binary, _normalize_patterns, _parse_gitignore, _pattern_match, _secret_hits, _sha256_file, _split_allow_hits, redact_local_paths  # noqa: F401
+from .opensource_scan_base import DEFAULT_EXCLUDE_DIRS, DEFAULT_MAX_FILE_MB, MIB, _LOCAL_PATH_RULES, _PLACEHOLDER_HOME_NAMES, _decode_text, _default_file_excluded, _finding_allowed, _gitignore_match, _is_sensitive_dir, _is_sensitive_file, _link_reason, _local_path_mask, _looks_binary, _normalize_patterns, _parse_gitignore, _pattern_match, _review_cues, _secret_hits, _sha256_file, _split_allow_hits, redact_local_paths, REVIEW_CUE_CAP  # noqa: F401
 
+
+
+def _include_hits(includes, rel: str, name: str, is_dir: bool = False) -> bool:
+    '''--include 强制纳入：目录/文件/glob；目录前缀也算（便于整棵源码目录纳入）。'''
+    for pat in includes:
+        if _pattern_match(pat, rel, name):
+            return True
+        if is_dir and not any(ch in pat for ch in "*?[") and pat.startswith(rel + "/"):
+            return True
+    return False
 
 
 def build_plan(
     target: Path,
     *,
     exclude_patterns=(),
+    include_patterns=(),
     allow_hits=(),
     use_gitignore: bool = True,
     out_path: Path | None = None,
@@ -29,6 +40,7 @@ def build_plan(
     """只读扫描 target，返回 included / excluded / findings 计划。"""
     target = target.resolve()
     excludes = _normalize_patterns(exclude_patterns)
+    includes = _normalize_patterns(include_patterns)
     gi_rules = _parse_gitignore(target) if use_gitignore else []
     allow = _split_allow_hits(allow_hits)
 
@@ -41,6 +53,7 @@ def build_plan(
 
     included: list[dict] = []
     excluded: list[dict] = []
+    cues: list[dict] = []
     default_dirs_low = {d.lower() for d in DEFAULT_EXCLUDE_DIRS}
 
     for root, dirs, files in os.walk(target, followlinks=False):
@@ -59,13 +72,16 @@ def build_plan(
                 continue
             low = name.lower()
             reason = None
-            if low in default_dirs_low:
-                reason = "default_exclude_dir"
-            elif _is_sensitive_dir(name):
+            forced = bool(includes) and _include_hits(includes, rel, name, is_dir=True)
+            if _is_sensitive_dir(name):
                 reason = "sensitive_dir"
+            elif forced:
+                reason = None
+            elif low in default_dirs_low:
+                reason = "default_exclude_dir"
             elif gi_rules and _gitignore_match(rel, name, True, gi_rules):
                 reason = "gitignore"
-            elif excludes and _pattern_match(rel, name, excludes):
+            elif excludes and any(_pattern_match(pat, rel, name) for pat in excludes):
                 reason = "exclude"
             if reason:
                 excluded.append({"path": rel, "kind": "dir", "reason": reason})
@@ -83,14 +99,18 @@ def build_plan(
             if _is_sensitive_file(name):
                 excluded.append({"path": rel, "kind": "file", "reason": "sensitive_name"})
                 continue
-            if _default_file_excluded(name):
-                excluded.append({"path": rel, "kind": "file", "reason": "default_exclude_file"})
-                continue
-            if gi_rules and _gitignore_match(rel, name, False, gi_rules):
-                excluded.append({"path": rel, "kind": "file", "reason": "gitignore"})
-                continue
-            if excludes and _pattern_match(rel, name, excludes):
-                excluded.append({"path": rel, "kind": "file", "reason": "exclude"})
+            forced = bool(includes) and _include_hits(includes, rel, name)
+            reason = None
+            if forced:
+                reason = None
+            elif _default_file_excluded(name):
+                reason = "default_exclude_file"
+            elif gi_rules and _gitignore_match(rel, name, False, gi_rules):
+                reason = "gitignore"
+            elif excludes and any(_pattern_match(pat, rel, name) for pat in excludes):
+                reason = "exclude"
+            if reason:
+                excluded.append({"path": rel, "kind": "file", "reason": reason})
                 continue
             try:
                 st = p.stat()
@@ -120,10 +140,12 @@ def build_plan(
                 "line": None, "preview": "无法读取内容，未扫描",
             })
             continue
-        if _looks_binary(blob):
+        text, is_binary = _decode_text(blob)
+        if is_binary:
             rec["binary"] = True
             continue
-        text = blob.decode("utf-8", errors="replace")
+        if len(cues) < REVIEW_CUE_CAP:
+            cues.extend(_review_cues(text, rel)[: REVIEW_CUE_CAP - len(cues)])
         for h in _secret_hits(text, rel):
             try:
                 line = int(h["locator"].rsplit(":", 1)[1])
@@ -158,7 +180,7 @@ def build_plan(
         else:
             f["action"] = "blocking"
 
-    return {"included": included, "excluded": excluded, "findings": findings}
+    return {"included": included, "excluded": excluded, "findings": findings, "review_cues": cues}
 
 
 def summarize_plan(plan: dict) -> dict:
@@ -171,6 +193,7 @@ def summarize_plan(plan: dict) -> dict:
         "blocking": sum(1 for f in findings if f["action"] == "blocking"),
         "allowed": sum(1 for f in findings if f["action"] == "allowed"),
         "redacted": sum(1 for f in findings if f["action"] == "redacted"),
+        "review_cues": len(plan.get("review_cues") or []),
     }
 
 

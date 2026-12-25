@@ -129,29 +129,15 @@ class HistoricalRubricSnapshotTests(unittest.TestCase):
         self.assertEqual(info_cur["mode"], "current")
         self.assertEqual(rb_cur["dimensions"][0]["weight"], 777, "同版本必须用当前 rubric 让 validate 报篡改错误")
 
-    @unittest.skipIf(not (HOME / "audits" / "legacy-project" / "scoring.json").is_file(),
-                     "本地无 legacy-project 历史档案（干净公开克隆自动跳过）")
-    def test_real_legacy-project_archive_validates_and_rescores_against_snapshot(self):
-        dst_home = self.tmp / "real-home"
-        (dst_home / "rubric" / "history").mkdir(parents=True)
-        shutil.copy(HOME / "rubric" / "rubric.v1.json", dst_home / "rubric" / "rubric.v1.json")
-        shutil.copy(HOME / "rubric" / "history" / "rubric-1.1.json", dst_home / "rubric" / "history" / "rubric-1.1.json")
-        shutil.copy(HOME / "rubric" / "acceptance.v1.json", dst_home / "rubric" / "acceptance.v1.json")
-        shutil.copy(HOME / "config.json", dst_home / "config.json")
-        shutil.copytree(HOME / "audits" / "legacy-project", dst_home / "audits" / "legacy-project")
-
-        v = json.loads(run_cli_fast(dst_home, "validate", "--slug", "legacy-project", expect=0).stdout)
-        self.assertTrue(v["valid"], v["errors"])
-        self.assertEqual(v["rubric_basis"]["mode"], "historical_snapshot")
-
-        run_cli_fast(dst_home, "score", "--slug", "legacy-project", expect=0)
-        v2 = json.loads(run_cli_fast(dst_home, "validate", "--slug", "legacy-project", expect=0).stdout)
-        self.assertTrue(v2["valid"], v2["errors"])
-        sc_after = load_json(dst_home / "audits" / "legacy-project" / "scores.json")
-        self.assertEqual(sc_after["rubric_version"], "1.1", "对历史副本重跑 score 不得把规则版本改成 1.2")
-        # 真实原档未被触碰
-        orig = load_json(HOME / "audits" / "legacy-project" / "scores.json")
-        self.assertEqual(orig["rubric_version"], "1.1")
+    def test_historical_snapshot_roundtrip_is_stable_for_rescoring(self):
+        """历史快照口径只读：用自包含夹具验证快照路径与哈希不随当前 rubric 升级漂移。"""
+        write_json(self.adir / "rubric.snapshot.json", self.r11)
+        rb1, info1, err1 = _archive_rubric(self.home, self.adir, self.scoring11, self.scores11)
+        self.assertIsNone(err1)
+        self.assertEqual(info1["mode"], "historical_snapshot")
+        self.assertEqual(_canonical_hash(rb1), _canonical_hash(self.r11), "历史快照应按原文返回，不改写分数依据")
+        self.assertEqual(rb1["version"], "1.1", "跨版本归档不得被升级成当前 rubric 版本")
+        self.assertNotEqual(_canonical_hash(self.r11), _canonical_hash(self.cur), "夹具前提：1.1 与当前 rubric 哈希不同")
 
 
 class MultiLanguageResultParsingTests(unittest.TestCase):

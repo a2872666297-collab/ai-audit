@@ -178,8 +178,51 @@ def redact_local_paths(text: str) -> tuple[str, int]:
     return text, count
 
 
+def _decode_text(blob: bytes) -> tuple[str, bool]:
+    '''解码文本文件：识别 UTF-8 / UTF-16 / UTF-32 的 BOM；无 BOM 且前 8KB 含 NUL 才当二进制。
+
+    Windows PowerShell 5.1 的 Out-File 默认写 UTF-16LE（带 BOM）；旧实现只按 UTF-8 解码并把含 NUL
+    的文件一律当二进制跳过，会静默漏扫其中的密钥与本地路径。
+    '''
+    if blob.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+        return blob.decode("utf-32", errors="replace"), False
+    if blob.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return blob.decode("utf-16", errors="replace"), False
+    if blob.startswith(b"\xef\xbb\xbf"):
+        return blob.decode("utf-8-sig", errors="replace"), False
+    if b"\x00" in blob[:8192]:
+        return "", True
+    return blob.decode("utf-8", errors="replace"), False
+
+
 def _looks_binary(blob: bytes) -> bool:
-    return b"\x00" in blob[:8192]
+    return _decode_text(blob)[1]
+
+
+# 内部过程用语 / 占位符线索：只提示人工复核，不阻断，也不计入 summary 的 blocking/allowed/redacted。
+# 这类词写进要公开的 README/文档/提交信息，通常意味着把内部流程、脱敏动作或 AI 工具名带给了外部。
+REVIEW_CUE_TERMS = (
+    "开源版说明", "开源工程版", "内部仓库", "内部审计", "清洗后的工程版", "未随开源版",
+    "已脱敏", "B0SAMPLE", "GPT-Image", "gpt-image", "ChatGPT", "Midjourney", "AI 生成", "AI生成",
+)
+REVIEW_CUE_CAP = 200
+
+
+def _review_cues(text: str, label: str, limit: int = 10) -> list[dict]:
+    '''扫描内部过程用语线索（不阻断，供人工复核）。'''
+    out: list[dict] = []
+    lines = text.splitlines()
+    for term in REVIEW_CUE_TERMS:
+        low = term.lower()
+        shown = 0
+        for i, line in enumerate(lines, 1):
+            if low in line.lower():
+                out.append({"rule": "meta_term", "term": term, "path": label,
+                            "line": i, "preview": line.strip()[:120]})
+                shown += 1
+                if shown >= limit:
+                    break
+    return out
 
 
 SECRET_HIT_LIMIT = 2000

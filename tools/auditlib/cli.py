@@ -338,8 +338,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="目标缺少 LICENSE 时生成；默认 none（只告警）；可由 .opensource.json 提供")
     p.add_argument("--license-holder", help="LICENSE 版权人，默认 '<目录名> contributors'")
     p.add_argument("--license-year", help="LICENSE 年份，默认当前年")
-    p.add_argument("--exclude", action="append", default=[], metavar="PATTERN",
-                   help="额外排除（目录名/路径前缀/fnmatch），可重复")
+    p.add_argument("--exclude", action="append", default=[], metavar="PATTERN", help="额外排除（目录名/路径前缀/fnmatch），可重复")
+    p.add_argument("--include", action="append", default=[], metavar="PATTERN", help="强制重新纳入被默认规则/.gitignore/--exclude 误伤的路径（如源码目录名恰为 coverage）；敏感文件名与符号链接仍排除，可重复")
     p.add_argument("--allow-hit", action="append", default=[], metavar="PATH::RULE",
                    help="显式放行一条命中（如 tests/a.py::openai_style_key），可重复")
     p.add_argument("--redact-secrets", action="store_true", help="在副本中把命中的密钥替换为 [REDACTED]")
@@ -350,7 +350,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--git-name", help="--git-init 的提交者名字（缺省读取 git config）")
     p.add_argument("--git-email", help="--git-init 的提交者邮箱（缺省读取 git config）")
     p.add_argument("--branch", default=None)
-    p.add_argument("--commit-message", default=None)
+    p.add_argument("--commit-message", default=None, help="--git-init 的初始提交信息（默认 Initial commit；请保持中性，不要写内部制作过程）")
     p.add_argument("--zip", dest="zip_path", metavar="FILE", help="--apply 后同时打一个 zip（不含 .git）")
     p.add_argument("--report", metavar="FILE", help="把完整 JSON 报告另写到指定文件")
     p.add_argument("--no-preset", action="store_true",

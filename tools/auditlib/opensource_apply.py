@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 from .core import AuditError, redact_text, today_str
-from .opensource_scan import redact_local_paths
+from .opensource_scan import _decode_text, redact_local_paths
 
 
 DEFAULT_GITIGNORE = (
@@ -181,7 +181,7 @@ def stage_plan(target: Path, out: Path, plan: dict, args, ctx: dict) -> dict:
         dst = out / rec["path"]
         dst.parent.mkdir(parents=True, exist_ok=True)
         if rec["path"] in secret_redact_set or rec["path"] in local_redact_set:
-            text = src.read_bytes().decode("utf-8", errors="replace")
+            text, _is_binary = _decode_text(src.read_bytes())
             if rec["path"] in secret_redact_set and args.redact_secrets:
                 text, _n = redact_text(text)
             if rec["path"] in local_redact_set and args.redact_local_paths:
@@ -223,7 +223,7 @@ def finalize_repo(out: Path, args, ctx: dict) -> dict:
         _run_git([
             "git", "-c", f"user.name={ctx['git_name']}", "-c", f"user.email={ctx['git_email']}",
             "-c", "commit.gpgsign=false", "commit", "--no-verify", "-m",
-            (args.commit_message or "Initial open-source import"), "-q",
+            (args.commit_message or "Initial commit"), "-q",
         ], out)
         head = _run_git(["git", "rev-parse", "HEAD"], out)
         git_info = {"initialized": True, "branch": branch, "commit": head,

@@ -17,7 +17,7 @@ import shutil
 from pathlib import Path
 
 from .core import AuditError, now_iso
-from .opensource_scan import build_plan, summarize_plan, readiness
+from .opensource_scan import build_plan, summarize_plan, readiness, _review_cues
 from .opensource_apply import preflight, stage_plan, finalize_repo
 
 SCHEMA_VERSION = 1
@@ -26,7 +26,7 @@ PRESET_NAME = ".opensource.json"
 _PRESET_KEYS = {
     "license", "license_holder", "license_year", "out", "zip", "report",
     "git_init", "git_name", "git_email", "branch", "commit_message",
-    "exclude", "allow_hits", "redact_secrets", "redact_local_paths",
+    "exclude", "include", "allow_hits", "redact_secrets", "redact_local_paths",
     "max_file_mb", "use_gitignore",
 }
 
@@ -55,7 +55,7 @@ def _validate_preset(data: dict) -> None:
     for key in ("git_init", "redact_secrets", "redact_local_paths", "use_gitignore"):
         if key in data and not isinstance(data[key], bool):
             raise AuditError(f"{PRESET_NAME} {key} 必须是 true/false")
-    for key in ("exclude", "allow_hits"):
+    for key in ("exclude", "include", "allow_hits"):
         if key in data and (not isinstance(data[key], list)
                             or not all(isinstance(x, str) for x in data[key])):
             raise AuditError(f"{PRESET_NAME} {key} 必须是字符串数组")
@@ -120,12 +120,13 @@ def _apply_preset(args, target: Path) -> None:
     if args.branch is None:
         args.branch = data.get("branch") or "main"
     if args.commit_message is None:
-        args.commit_message = data.get("commit_message") or "Initial open-source import"
+        args.commit_message = data.get("commit_message") or "Initial commit"
     if args.max_file_mb is None:
         args.max_file_mb = float(data.get("max_file_mb", 50.0))
     if data.get("use_gitignore") is False:
         args.no_gitignore = True
     args.exclude = list(data.get("exclude") or []) + list(args.exclude or [])
+    args.include = list(data.get("include") or []) + list(args.include or [])
     args.allow_hit = list(data.get("allow_hits") or []) + list(args.allow_hit or [])
 
 
@@ -225,7 +226,8 @@ def cmd_opensource(args) -> int:
         raise AuditError("--max-file-mb 必须大于 0")
 
     plan = build_plan(
-        target, exclude_patterns=args.exclude or [], allow_hits=args.allow_hit or [],
+        target, exclude_patterns=args.exclude or [], include_patterns=args.include or [],
+        allow_hits=args.allow_hit or [],
         use_gitignore=not args.no_gitignore, out_path=out, max_file_bytes=max_bytes,
         redact_secrets=bool(args.redact_secrets), redact_local_paths=bool(args.redact_local_paths),
     )
@@ -244,12 +246,16 @@ def cmd_opensource(args) -> int:
         "included": plan["included"],
         "excluded": plan["excluded"],
         "findings": plan["findings"],
+        "review_cues": list(plan.get("review_cues") or []),
         "actions_taken": [],
         "git": None,
         "zip": None,
         "post_scan": None,
         "next_steps": [],
     }
+
+    if args.git_init and args.commit_message:
+        report["review_cues"].extend(_review_cues(args.commit_message, "<commit-message>", limit=5))
 
     blocked = summary["blocking"] > 0
     if args.apply and not blocked:
@@ -267,6 +273,7 @@ def cmd_opensource(args) -> int:
             report["post_scan"] = {
                 "summary": post_summary,
                 "blocking_findings": [f for f in post["findings"] if f["action"] == "blocking"][:200],
+                "review_cues": list(post.get("review_cues") or [])[:200],
             }
             if post_summary["blocking"] > 0:
                 report["error"] = "写入后复扫仍有未处理命中；已清理 staging，请检查 post_scan。"
@@ -291,16 +298,18 @@ def cmd_opensource(args) -> int:
         if report["git"] is None:
             steps.append(f'git -C "{out}" init -b main')
             steps.append(f'git -C "{out}" add -A')
-            steps.append(f'git -C "{out}" commit -m "Initial open-source import"')
+            steps.append(f'git -C "{out}" commit -m "Initial commit"')
         else:
             steps.append(f'git -C "{out}" remote add origin <your-repo-url>')
             steps.append(f'git -C "{out}" push -u origin {report["git"]["branch"]}')
         steps.append("推送前再人工检查 findings（尤其 allowed 的显式放行项）")
+        steps.append("人工复核 review_cues：不要公开内部过程用语（内部仓库/清洗/已脱敏）、占位符、内部项目名或 AI 工具名；README、CHANGELOG 与提交信息保持中性")
         report["next_steps"] = steps
     elif not args.apply:
         report["next_steps"] = [
             "这是只读演练，没有写任何文件（包括 --report；报告只在 --apply 时写盘）。",
             "确认 findings 后加 --apply --out DIR；blocking 用 --allow-hit PATH::RULE 或 --redact-secrets 处理。",
+            "同时查看 review_cues：内部过程用语/占位符线索（仅提示人工复核，不阻断）。",
         ]
     elif report.get("post_scan") and report["post_scan"]["summary"]["blocking"] > 0:
         report["next_steps"] = [

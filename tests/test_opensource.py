@@ -105,6 +105,106 @@ class OpenSourceTests(unittest.TestCase):
         self.assertNotIn(FAKE_KEY, proc.stdout)
         self.assertNotIn("alice", proc.stdout)
 
+    def test_exclude_patterns_only_drop_matching_paths(self):
+        write(self.proj / "docs" / "keep.md", "keep\n")
+        write(self.proj / "docs" / "drop.md", "drop\n")
+        write(self.proj / "archive" / "old.txt", "old\n")
+        write(self.proj / "src" / "skip" / "a.py", "a\n")
+        proc = run_kit("opensource", "--target", str(self.proj),
+                       "--exclude", "archive", "--exclude", "docs/drop.md", "--exclude", "src/skip",
+                       expect=0)
+        payload = json.loads(proc.stdout)
+        included = {r["path"] for r in payload["included"]}
+        excluded = {e["path"]: e["reason"] for e in payload["excluded"]}
+        self.assertIn("README.md", included, "无 glob 的 --exclude 不应误伤根目录其他文件")
+        self.assertIn("src/app.py", included)
+        self.assertIn("docs/keep.md", included)
+        self.assertNotIn("docs/drop.md", included)
+        self.assertEqual(excluded.get("docs/drop.md"), "exclude")
+        self.assertEqual(excluded.get("archive"), "exclude")
+        self.assertEqual(excluded.get("src/skip"), "exclude")
+
+    def test_include_reincludes_default_or_ignored_dirs_but_never_sensitive_names(self):
+        write(self.proj / "coverage" / "app.py", "print('coverage source')\n")
+        write(self.proj / "coverage" / ".env", "TOKEN=supersecretvalue\n")
+        write(self.proj / "legacy" / "src" / "keep.py", "print('legacy source')\n")
+        write(self.proj / ".gitignore", "ignored/\n*.tmp\n!important.tmp\nlegacy/\n")
+        plain = json.loads(run_kit("opensource", "--target", str(self.proj), expect=0).stdout)
+        included = {r["path"] for r in plain["included"]}
+        excluded = {e["path"]: e["reason"] for e in plain["excluded"]}
+        self.assertNotIn("coverage/app.py", included)
+        self.assertEqual(excluded.get("coverage"), "default_exclude_dir")
+        self.assertNotIn("legacy/src/keep.py", included)
+        self.assertEqual(excluded.get("legacy"), "gitignore")
+
+        proc = run_kit("opensource", "--target", str(self.proj),
+                       "--include", "coverage", "--include", "legacy/src/keep.py", expect=0)
+        payload = json.loads(proc.stdout)
+        included2 = {r["path"] for r in payload["included"]}
+        excluded2 = {e["path"]: e["reason"] for e in payload["excluded"]}
+        self.assertIn("coverage/app.py", included2, "源码目录名恰为 coverage 时应可用 --include 找回")
+        self.assertIn("legacy/src/keep.py", included2)
+        self.assertNotIn("coverage/.env", included2, "敏感文件名即使被 --include 覆盖目录也仍排除")
+        self.assertEqual(excluded2.get("coverage/.env"), "sensitive_name")
+
+    def test_utf16_text_files_are_scanned_and_redacted(self):
+        p = self.tmp / "utf16-proj"
+        write(p / "README.md", "# Demo\n")
+        body = "notes\nlocation: " + FAKE_PATH + "\nAPI_KEY = '" + FAKE_KEY + "'\n"
+        (p / "notes-utf16.txt").write_bytes(body.encode("utf-16"))  # UTF-16LE + BOM
+        dry = json.loads(run_kit("opensource", "--target", str(p), expect=0).stdout)
+        kinds = {(f["path"], f["kind"]) for f in dry["findings"]}
+        self.assertIn(("notes-utf16.txt", "local_path"), kinds, "UTF-16 文本不得被当二进制跳过")
+        self.assertIn(("notes-utf16.txt", "secret"), kinds)
+        out = self.tmp / "utf16-out"
+        proc = run_kit("opensource", "--target", str(p), "--out", str(out), "--apply",
+                       "--redact-secrets", "--redact-local-paths", expect=0)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["applied"])
+        self.assertEqual(payload["post_scan"]["summary"]["blocking"], 0)
+        fixed = (out / "notes-utf16.txt").read_text(encoding="utf-8")
+        self.assertNotIn("alice", fixed)
+        self.assertNotIn(FAKE_KEY, fixed)
+        self.assertIn("<USER_HOME>", fixed)
+        self.assertIn("[REDACTED]", fixed)
+
+    def test_review_cues_flag_internal_process_wording_without_blocking(self):
+        p = self.tmp / "cue-proj"
+        write(p / "README.md", "# Demo\n\n> 开源版说明：这是清洗后的工程版，原内部仓库内容未随开源版发布。\n")
+        write(p / "app.py", "print('ok')\n")
+        payload = json.loads(run_kit("opensource", "--target", str(p), expect=0).stdout)
+        terms = {c["term"] for c in payload["review_cues"]}
+        self.assertIn("开源版说明", terms)
+        self.assertIn("清洗后的工程版", terms)
+        self.assertIn("内部仓库", terms)
+        self.assertEqual(payload["summary"]["blocking"], 0, "review_cues 只提示，不阻断")
+        self.assertEqual(payload["summary"]["review_cues"], len(payload["review_cues"]))
+        out = self.tmp / "cue-out"
+        proc = run_kit("opensource", "--target", str(p), "--out", str(out), "--apply", expect=0)
+        payload2 = json.loads(proc.stdout)
+        self.assertTrue(payload2["applied"])
+        self.assertGreaterEqual(payload2["post_scan"]["summary"]["review_cues"], 1)
+        self.assertTrue(any("review_cues" in s for s in payload2["next_steps"]))
+
+    def test_commit_message_default_is_neutral_and_cues_are_flagged(self):
+        p = self.tmp / "commit-proj"
+        write(p / "README.md", "# Demo\n")
+        out = self.tmp / "commit-out"
+        proc = run_kit("opensource", "--target", str(p), "--out", str(out), "--apply",
+                       "--git-init", "--git-name", "Test", "--git-email", "t@example.invalid", expect=0)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["git"]["initialized"])
+        log = subprocess.run(["git", "-C", str(out), "log", "-1", "--pretty=%s"],
+                             capture_output=True, text=True, encoding="utf-8").stdout.strip()
+        self.assertEqual(log, "Initial commit", "默认提交信息应保持中性")
+        out2 = self.tmp / "commit-out2"
+        proc2 = run_kit("opensource", "--target", str(p), "--out", str(out2), "--apply",
+                        "--git-init", "--git-name", "Test", "--git-email", "t@example.invalid",
+                        "--commit-message", "Banner 改用 GPT-Image-2.5 主视觉 + 编辑排版合成", expect=0)
+        payload2 = json.loads(proc2.stdout)
+        self.assertTrue(any(c["path"] == "<commit-message>" and c["term"] == "GPT-Image"
+                            for c in payload2["review_cues"]))
+
     def test_apply_blocks_until_redacted_then_builds_clean_copy(self):
         out = self.tmp / "out"
         blocked = run_kit("opensource", "--target", str(self.proj), "--out", str(out),
