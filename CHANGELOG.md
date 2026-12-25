@@ -4,6 +4,7 @@
 
 - **新增真实审计案例与数据**：新增 [`docs/案例-真实项目审计.md`](docs/案例-真实项目审计.md)，公开某电商选品自动化工作流（匿名）8 轮审计的 A/B/C/S 评分、覆盖与证据分级、改前/改后对比、独立复核与未验证边界，以及 ai-audit 自审数据；中英文 README 增加「案例与数据 / Cases and data」一节。
 - **新增 Agent / Harness 只读自检清单与边界说明**：新增 [`docs/Agent-Harness自检清单.md`](docs/Agent-Harness自检清单.md)（`deepchecks.agent_practice` 12 类线索 + `agentchecks` 编码 Agent 护栏的用法与自查问题）；中英文 README 明确「不是 Agent runtime / 通用 Agent Harness」的边界并加入文档地图。
+- **文档：校正测试数量表述**：README 中当前 main 的测试数更正为 381 项通过 / 1 项跳过（共收集 382 项；v1.18.0 同），自审数据行的 380 通过标注为 2026-12-23 自审当时；中英文 README 与案例文档同步。
 
 ## v1.18.0 — 2026-12-25
 

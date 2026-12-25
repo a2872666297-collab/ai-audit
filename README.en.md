@@ -74,7 +74,7 @@ Public summaries of two real audits (project names and business identifiers anon
 | Case | Scale | A / B / C / S | Coverage and evidence | Outcome |
 |---|---|---|---|---|
 | An e-commerce product-selection automation workflow (anonymized; 8 rounds of audit + authorized fixes + independent review) | ~690 production modules, 2,770 offline tests, 12-step gate | 69.5 / 68.5 / 95.0 / 72.9 (high-risk preset 45/40/15) | A 69/69 items; B 10/10 criteria, 4/4 samples; 100 evidence entries (E0 2 / E1 18 / E2 56 / E3 24) | 21 findings all closed or fixed, 0 open P0/P1/P2; 84 oversized files split to 0; untested targets 67→0; B 58.3→68.5 |
-| ai-audit self-audit (dogfooding) | 46 checks, 6 acceptance criteria | 75.0 / 75.0 / 100.0 / 78.8 (lightweight preset 35/50/15) | A 46/46 items; B 6/6 criteria, 5 fresh samples | 18 findings; 0 open P0/P1/P2; 4-matrix CI 380 passed / 1 skipped; first pass 73.6 → 78.8 |
+| ai-audit self-audit (dogfooding) | 46 checks, 6 acceptance criteria | 75.0 / 75.0 / 100.0 / 78.8 (lightweight preset 35/50/15) | A 46/46 items; B 6/6 criteria, 5 fresh samples | 18 findings; 0 open P0/P1/P2; 4-matrix CI green (380 passed / 1 skipped at self-audit time); first pass 73.6 → 78.8 |
 
 Full process, scoring rules, independent review and limits: [`docs/案例-真实项目审计.md`](docs/案例-真实项目审计.md) (Chinese). Minimal-change walkthrough: [`docs/案例-下载目录整理器.md`](docs/案例-下载目录整理器.md).
 
@@ -154,7 +154,7 @@ flowchart TB
 - **Evidence, not vibes.** E0 docs cap at L1, E1 code/config at L2, E2 repeatable checks and E3 real deliverables at L3, E4 sustained production outcomes at L4. Missing evidence is reported as unknown; low coverage is not passed off as a complete audit.
 - **Independent review and tamper resistance.** Findings require a non-author review to close; B-score levels and evidence are recomputed and bound from `evaluate` output, so manual edits are rejected; independence levels are disclosed.
 - **Deterministic change gates.** `review-change` runs tests on the real baseline in a temporary before/after copy and returns PASS / FAIL / BLOCKED on scope, secrets, test weakening, regressions and architecture impact. `adjudicate` never accepts a caller verdict; missing verification fails closed.
-- **Publicly checkable.** CI runs the full suite on Ubuntu/Windows × Python 3.12/3.14 (v1.18.0: 380 tests passed, 1 skipped); 12 real-world open-source change benchmarks, run records and unfinished items live in [`CHANGELOG.md`](CHANGELOG.md), [`bench/real-world/README.md`](bench/real-world/README.md) and [`docs/外部评审与回应.md`](docs/外部评审与回应.md).
+- **Publicly checkable.** CI runs the full suite on Ubuntu/Windows × Python 3.12/3.14 (main: 381 passed, 1 skipped; 382 collected; same at v1.18.0); 12 real-world open-source change benchmarks, run records and unfinished items live in [`CHANGELOG.md`](CHANGELOG.md), [`bench/real-world/README.md`](bench/real-world/README.md) and [`docs/外部评审与回应.md`](docs/外部评审与回应.md).
 - **Optional external aids.** `review-change external-review` imports a user-run OpenCodeReview JSON only as advisory candidates; `hotspots` adds read-only review-order clues; `sonar` summarizes user-run SonarQube results as a read-only health light. None changes scoring or gates; boundaries are in [`docs/竞品吸收-首版.md`](docs/竞品吸收-首版.md).
 
 ## Explicit non-goals
