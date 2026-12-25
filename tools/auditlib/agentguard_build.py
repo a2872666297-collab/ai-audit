@@ -14,6 +14,8 @@ from .core import (
     slug_ok_or_raise, write_json,
 )
 from .agentguard_base import LARGE_INSTRUCTION_CHARS, MAX_AGENT_CONFIG_BYTES, SCHEMA_VERSION, _broad_allow_reason, _cue, _empty_not_checked, _hook_handlers, _hook_script_refs, _review_questions, _under, classify_agent_files, summarize_coding_agent_surface  # noqa: F401
+from .agentguard_supply import inspect_mcp_configs, inspect_skill_scripts
+from .agentguard_supply_parse import scrub_sensitive
 
 
 
@@ -36,6 +38,9 @@ def build_agentchecks(target: Path, slug: str) -> dict:
     missing_refs: list[str] = []
     dry_instruction_files: list[dict] = []
     ci_pr_found: bool | None = None
+    mcp_summaries: list[dict] = []
+    mcp_stats: dict = {}
+    skill_stats: dict = {}
     gh_workflows = [f for f in inv["ci_files"] if _under(f, ".github/workflows")]
 
     if surface["applicable"]:
@@ -111,22 +116,23 @@ def build_agentchecks(target: Path, slug: str) -> dict:
                 )
 
             hooks = data.get("hooks") if isinstance(data.get("hooks"), dict) else {}
-            hook_event_names = sorted(str(k) for k in hooks.keys())
+            raw_event_names = sorted(str(k) for k in hooks.keys())
+            hook_event_names = [scrub_sensitive(e) for e in raw_event_names]
             for event in hook_event_names:
                 if event not in hook_events:
                     hook_events.append(event)
-            for event, spec in hooks.items():
+            for raw_event, spec in hooks.items():
                 for handler in _hook_handlers(spec):
                     for orig, ref in _hook_script_refs(handler):
                         if (target / ref).is_file():
                             continue
-                        key = f"{ref}@{event}"
+                        key = scrub_sensitive(f"{ref}@{raw_event}")
                         if key in missing_refs:
                             continue
                         missing_refs.append(key)
                         _cue(
                             cues, "hook_script_missing", "钩子引用的脚本在项目内不存在",
-                            rel, f"hooks.{event}", orig,
+                            rel, f"hooks.{raw_event}", orig,
                             f"配置引用了项目内路径 {ref}，但目标文件不存在；钩子可能报错或静默不执行（是否生效仍需验证）。",
                             "核对路径、变量展开和文件名；修复后按当前 harness 的配置校验/诊断方式确认。",
                             "在隔离环境按用户确认执行该钩子或看 harness 诊断输出；不要直接修改被审项目。",
@@ -142,6 +148,10 @@ def build_agentchecks(target: Path, slug: str) -> dict:
                 "has_auto_mode_config": "autoMode" in data,
                 "has_sandbox_config": "sandbox" in data,
             })
+
+        # B2. MCP 配置与 Skill 脚本引用：只读静态线索，不执行/不联网
+        mcp_summaries, mcp_stats = inspect_mcp_configs(target, inv["mcp_configs"], cues)
+        skill_stats = inspect_skill_scripts(target, inv["skill_files"], cues)
 
         # C. CI：只做 PR 触发文本线索；不把 GitHub 特定事实当通用要求
         if gh_workflows:
@@ -179,8 +189,10 @@ def build_agentchecks(target: Path, slug: str) -> dict:
             "hook_files": inv["hook_files"],
             "ci_files": inv["ci_files"],
             "codeowners_files": inv["codeowners_files"],
+            "mcp_configs": inv["mcp_configs"],
         },
         "settings": settings_summaries,
+        "mcp": {"configs": mcp_summaries},
         "signals": {
             "allow_rule_count": total_allow,
             "deny_rule_count": total_deny,
@@ -188,6 +200,13 @@ def build_agentchecks(target: Path, slug: str) -> dict:
             "missing_hook_script_refs": missing_refs,
             "github_pr_trigger_found": ci_pr_found,
             "codeowners_present": bool(inv["codeowners_files"]),
+            "mcp_config_count": len(inv["mcp_configs"]),
+            "mcp_server_count": sum(int(s.get("server_count") or 0) for s in mcp_summaries),
+            "mcp_cue_counts": mcp_stats.get("cue_counts", {}),
+            "mcp_cues_truncated": mcp_stats.get("cues_truncated", {}),
+            "skill_executable_ref_count": int(skill_stats.get("ref_count") or 0),
+            "skill_executable_ref_cues_truncated": int(skill_stats.get("cues_truncated") or 0),
+            "skill_files_truncated": int(skill_stats.get("files_truncated") or 0),
         },
         "cues": cues,
         "review_questions": _review_questions() if surface["applicable"] else [],

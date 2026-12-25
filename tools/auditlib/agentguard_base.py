@@ -10,9 +10,10 @@ import re
 from pathlib import Path
 
 from .core import (
-    _target_for_slug, audit_dir, home_dir, iter_files, now_iso, read_text, redact_text,
+    _target_for_slug, audit_dir, home_dir, is_test_path, iter_files, now_iso, read_text, redact_text,
     slug_ok_or_raise, write_json,
 )
+from .agentguard_supply_parse import scrub_sensitive
 
 
 SCHEMA_VERSION = 1
@@ -53,8 +54,12 @@ def _classify(rel: str) -> set[str]:
         or (_under(rel, ".github/instructions") and name.endswith(".md"))
     ):
         tags.add("instruction_files")
-    if _under(rel, ".claude/skills") and name.endswith(".md"):
+    if name.endswith(".md") and "skills" in parts[:-1] and (
+        name == "skill.md" or any(seg.startswith(".") for seg in parts[:-1])
+    ):
         tags.add("skill_files")
+    if name in {".mcp.json", "mcp.json", "mcp_servers.json", "claude_desktop_config.json"}:
+        tags.add("mcp_configs")
     if len(parts) >= 2 and parts[-2] == ".claude" and name.startswith("settings") and name.endswith(".json"):
         tags.add("settings_files")
     if _under(rel, ".claude/hooks") and not low.endswith("/"):
@@ -70,7 +75,7 @@ def classify_agent_files(rels: list[str]) -> dict[str, list[str]]:
     """按路径归类常见编码 Agent 指示/配置/门禁文件；不读取内容。"""
     out: dict[str, list[str]] = {
         "instruction_files": [], "skill_files": [], "settings_files": [],
-        "hook_files": [], "ci_files": [], "codeowners_files": [],
+        "hook_files": [], "ci_files": [], "codeowners_files": [], "mcp_configs": [],
     }
     for rel in sorted(rels):
         for tag in sorted(_classify(rel)):
@@ -102,7 +107,7 @@ def summarize_coding_agent_surface(rels: list[str]) -> dict:
     inv = classify_agent_files(rels)
     applicable = bool(
         inv["instruction_files"] or inv["skill_files"]
-        or inv["settings_files"] or inv["hook_files"]
+        or inv["settings_files"] or inv["hook_files"] or inv["mcp_configs"]
     )
     return {
         "applicable": applicable,
@@ -114,28 +119,33 @@ def summarize_coding_agent_surface(rels: list[str]) -> dict:
         "hook_files": inv["hook_files"][:20],
         "ci_files": inv["ci_files"][:20],
         "codeowners_files": inv["codeowners_files"][:5],
+        "mcp_configs": inv["mcp_configs"][:20],
         "note": "只描述发现的文件；存在不等于已正确配置，缺失不等于项目未使用编码 Agent。",
     }
 
 
 def _short(text: str, limit: int = MAX_EXCERPT) -> str:
     cleaned, _ = redact_text(str(text))
+    cleaned = scrub_sensitive(cleaned)
     cleaned = cleaned.replace("\r", " ").replace("\n", " ").strip()
     return cleaned if len(cleaned) <= limit else cleaned[: limit - 1] + "…"
 
 
 def _cue(cues: list[dict], kind: str, title: str, path: str, locator: str,
-         excerpt: str, reason: str, recommendation: str, verification: str) -> None:
+         excerpt: str, reason: str, recommendation: str, verification: str,
+         maps_to: list[str] | None = None) -> None:
     cues.append({
         "id": f"AG-CUE-{len(cues) + 1:03d}",
         "kind": kind,
-        "title": title,
+        "title": scrub_sensitive(title),
         "path": path.replace("\\", "/"),
-        "locator": locator,
+        "locator": scrub_sensitive(locator),
         "excerpt": _short(excerpt),
-        "reason": reason,
-        "recommendation": recommendation,
-        "verification": verification,
+        "reason": scrub_sensitive(reason),
+        "recommendation": scrub_sensitive(recommendation),
+        "verification": scrub_sensitive(verification),
+        "maps_to": list(maps_to or []),
+        "test_path": is_test_path(path),
         "status": "candidate_requires_auditor_confirmation",
     })
 
@@ -246,6 +256,7 @@ def _empty_not_checked() -> list[str]:
         "用户级/全局设置、组织策略、沙箱是否真实可用：不在目标仓库内，未检查",
         "指令删改对模型行为的影响：静态扫描不能证明，需在当前模型/版本上另行评估",
         "钩子是否实际触发、退出码是否阻断、是否重试/超时：未执行任何项目代码或钩子，需另行授权验证",
+        "MCP 服务是否真实连通/被信任、Skill 引用的脚本实际行为与权限：只做静态配置与引用扫描，未运行、未联网",
         "分支保护、CODEOWNERS 审批是否在平台上生效：未联网、未调用平台 API，未检查",
         "精确 Token 成本：只统计字符/行数，未使用模型 tokenizer 实测",
     ]
@@ -257,5 +268,6 @@ def _review_questions() -> list[str]:
         "验证是否闭环：检查脚本/测试是否会被自动执行，失败能否回传并阻止交付？",
         "门禁是否自保护：测试、钩子、settings、CI 定义是否受保护，独立复核是否真能阻止合并？",
         "爆炸半径：allow 是否过宽，是否真的需要联网/云环境，凭据是否可被 Agent 读到？",
+        "扩展面是否可信：MCP server 与 Skill 脚本的来源/版本是否固定，权限与数据外发边界是否清楚？",
         "是否值得：项目是否长期运行编码 Agent，成本/维护是否匹配业务收益？小项目可以维持现状。",
     ]

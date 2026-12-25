@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v1.17.0 — 2026-12-25
+
+基于 2026-12 最新 AI 工程实践调研（Harness Engineering、Agent Evals、Agent Skills/MCP 供应链安全）新增确定性线索；**全部只作待确认线索，不计分、不改 A/B/C、complete 门槛、rubric 权重或历史档案**（新增回归测试 tests/test_self_optimization_v117.py）：
+
+- **P1 `agentchecks` 扩展面线索**：新增 `mcp_configs` 归类（`.mcp.json`/`mcp.json`/`mcp_servers.json`/`claude_desktop_config.json`），只读解析 `mcpServers`/`servers`/`mcp_servers`（支持 BOM/JSONC）并输出脱敏摘要（env/headers 只记键名，启动参数不落盘，URL 摘录只留 scheme+host（IPv6 加方括号））；新增 `mcp_unpinned_launcher`（npx/uvx/pnpm dlx/bunx 未固定版本或从 URL/git 拉取；已固定版本的 `pnpm dlx`/`npm exec` 不误报，`.exe`/`.cmd`/`.bat` 启动器同样识别）、`mcp_plaintext_secret`（疑似明文密钥，覆盖 env/headers、启动参数与 URL 查询串，值一律 `<hidden>`）、`mcp_remote_server`、`invalid_mcp_config_json` 线索；`skill_files` 归类扩至 `SKILL.md` 或 `skills/` 下 `.md`，静态扫描其中引用的项目内脚本（存在性检查、不执行，支持 `./`、Windows 反斜杠与 `${SKILL_DIR}` 等变量前缀、拒绝 `..` 越界）产出 `skill_executable_ref`；cue 新增 `maps_to` 与 `test_path`，摘要与 cue 对非标准字段统一脱敏；每类 cue 上限 10、Skill 文件上限 60，截断在 `signals` 披露。新文件 `tools/auditlib/agentguard_supply.py` 与 `tools/auditlib/agentguard_supply_parse.py`。
+- **P2 `agent_practice` 外层 harness 线索**：新增 `architecture_fitness`（import-linter/dependency-cruiser/ArchUnit/边界测试等依赖与架构规则）、`actionable_feedback`（pre-commit/autofix/`--fix` 等可自纠反馈）、`harnessability`（README/AGENTS.md/CLAUDE.md 等指令文档中可复现的测试/验证命令；仅命令行/代码块/行内代码形态，散文提及不算）；支持按路径过滤与无后缀配置（`.importlinter`/`Makefile`/`justfile`）。
+- **P3 评测严谨性线索与巡检源**：新增 `multi_trial_eval`（pass@k、num_trials、runs_per_case、consistency_rate 等多次 trial/一致性）与 `grader_calibration`（LLM-as-judge、人工标注校准、agreement、code/deterministic grader 等）；新增 `docs/知识源与巡检清单.md` 记录已核验的一手来源与 `intake patrol` 示例（只产候选、不自动改规则），并在命令参考中链接。
+- **调研佐证（不新增评分项）**：arXiv:2609.00006 对 11 个生产 coding harness 的源码研究显示，没有 harness 依赖通用 Agent 框架或用向量嵌入检索代码，SKILL.md 采用率高于 MCP；与现有 C 分五问/不过度工程化立场一致，不因“多 Agent 蜂群/向量库”热词新增检查项。
+- **同步**：`AGENTS.md` §3.7、`docs/专项规程.md` S0、`docs/命令参考.md`、`templates/report.md` 附录、`skills/ai-audit/SKILL.md`（1.17.0）与 `cli.py` 帮助同步；`pyproject.toml` 与 `tools/auditlib/core_base.py` 版本升至 1.17.0；`rubric.v1.json` 未改。
+
 ## v1.16.0 — 2026-12-25
 
 针对多项目并行审计实战暴露的自身缺陷做一轮系统性修复（均由 tests/test_self_optimization_v116.py 回归覆盖）：

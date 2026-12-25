@@ -78,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--target")
     p.set_defaults(func=cmd_deepchecks)
 
-    p = sub.add_parser("agentchecks", help="可选专项：编码 Agent 护栏的只读确定性线索（指令文件、allow/deny、hooks、CI；不计入 A/B/C）")
+    p = sub.add_parser("agentchecks", help="可选专项：编码 Agent 护栏的只读确定性线索（指令文件、allow/deny、hooks、MCP/Skill、CI；不计入 A/B/C）")
     p.add_argument("--slug", required=True)
     p.add_argument("--target")
     p.set_defaults(func=cmd_agentchecks)

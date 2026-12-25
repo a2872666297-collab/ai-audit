@@ -73,7 +73,7 @@
 
 ### 3.7 编码 Agent 护栏专项（按需，不计入 A/B/C）
 
-完整五步见 `docs/专项规程.md` S0。触发条件：`scan.json.coding_agent_surface.applicable` 为 true 或用户明确询问；不触发时报告附录写“不适用（不证明项目未用编码 Agent）”。先跑 `agentchecks` 写 `agentchecks.json`：`cues` 只是线索不计分、不改 complete，须逐条反证过 §7 五问，不能证明是真实问题写 KEEP/DEFER/维持现状，不把厂商配置当通用标准。AUDIT 不改被审 Agent 配置/钩子/CI；实跑命令遵守 S2 审批纪律。报告第 18 项后加附录“编码 Agent 护栏专项（可选，不计入评分）”，证据入 `evidence.jsonl`，P0/P1 仍引主 rubric 适用项。
+完整五步见 `docs/专项规程.md` S0。触发条件：`scan.json.coding_agent_surface.applicable` 为 true 或用户明确询问；不触发时报告附录写“不适用（不证明项目未用编码 Agent）”。先跑 `agentchecks` 写 `agentchecks.json`（v1.17 起含 MCP 配置与 Skill 脚本引用线索）：`cues` 只是线索不计分、不改 complete，须逐条反证过 §7 五问，不能证明是真实问题写 KEEP/DEFER/维持现状，不把厂商配置当通用标准。AUDIT 不改被审 Agent 配置/钩子/CI；实跑命令遵守 S2 审批纪律。报告第 18 项后加附录“编码 Agent 护栏专项（可选，不计入评分）”，证据入 `evidence.jsonl`，P0/P1 仍引主 rubric 适用项。
 
 ## 4. 证据、五态与评级
 

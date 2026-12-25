@@ -8,7 +8,7 @@ description: >
   不做：不自动修改被审项目文件、不自动 git commit/push、不把审计结论当成修改代码的授权；
   运行被审项目的测试命令前须已获用户明确同意（用户主动要求跑测试/验证即视为同意），未同意时先展示确切命令。
 metadata:
-  version: "1.16.0"
+  version: "1.17.0"
 ---
 
 # ai-audit（跨环境独立审计与改动评审）
@@ -77,6 +77,7 @@ metadata:
 - 只往 `{{AI_AUDIT_HOME}}/audits/<slug>/` 写文件；
 - 不伪造运行测试与业务数据，需要跑对方测试先征得用户同意；
 - `deepchecks.json` 的 `structure_health`（`*.part-NN` 机械拆分、≥12 行重复代码块、零引用顶层定义候选、行数门禁线索）只是启发式线索：不计分、不改 complete 门槛，须在报告/评分里反证；禁止为过“行数硬线”机械拆分文件；
+- v1.17.0 起 `agentchecks` 增 MCP 配置与 Skill 脚本引用只读线索（`mcp_unpinned_launcher`/`mcp_plaintext_secret`/`mcp_remote_server`/`invalid_mcp_config_json`/`skill_executable_ref`，密钥值不落盘），`deepchecks.agent_practice` 扩至 12 类线索（新增 `architecture_fitness`/`actionable_feedback`/`harnessability`/`multi_trial_eval`/`grader_calibration`）；全部只是待确认线索，不计分、不改门槛、须反证；
 - IMPLEMENT 阶段可在 `authorize --entry` 里声明 `runtime_excludes`（如 `logs/*`、`runtime/*`，不得用 `*`/`**` 通配或与 `allowed_paths` 重叠，validate 会披露豁免项）显式排除运行期产物目录；`validate --kind implement` / `apply-check` 越界时会给出 `suggested_excludes` 候选模式（仅提示不自动豁免），新一轮工作可用 `auditkit authorize --slug <slug> --suggest` 只读生成候选 allowed_paths 后补记授权；
 - `auditkit housekeeping` 可只读列出 audits/ 下明显测试/压测遗留目录（默认演练，`--apply` 才移入 `audits/_trash/`，绝不触碰 registry 登记 slug）。
 

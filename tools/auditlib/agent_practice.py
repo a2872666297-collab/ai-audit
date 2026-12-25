@@ -16,14 +16,20 @@ import re
 from pathlib import Path
 
 from .core import CODE_EXTS, is_secret_like_name, is_test_path, iter_files, read_text, redact_text
+from .agentguard_supply_parse import scrub_sensitive
 
 _MAX_FILES = 1500
 _MAX_BYTES = 300_000
 _MAX_HITS_PER_CUE = 8
 _SNIPPET_CHARS = 110
 _SCAN_EXTS = CODE_EXTS | {".json", ".yaml", ".yml", ".toml", ".ini", ".cfg"}
+_EXTRA_SCAN_NAMES = {".importlinter", "makefile", "justfile"}
 _RUNTIME_TOPS = {"audits", "bench_work", "dist", "outputs", "output", "archive", "runs", "node_modules"}
 
+_DOC_PATH_RE = re.compile(
+    r"(^|/)(readme[^/]*\.md|agents\.md|claude\.md|contributing[^/]*\.md)$",
+    re.I,
+)
 _CI_PATH_RE = re.compile(
     r"(\.github/workflows/|(^|/)\.gitlab-ci\.ya?ml$|(^|/)(jenkinsfile|makefile|tox\.ini|\.pre-commit-config\.yaml|justfile|ci/)"
     r"|(^|/)(pyproject\.toml|package\.json)$)",
@@ -105,6 +111,73 @@ CUE_SPECS = [
         "pattern": re.compile(r"(lint|typecheck|mypy|ruff|eslint|secret[_-]?scan|dependency[_-]?scan|policy[_-]?check|\bevals?\b)", re.I),
         "ci_only": True,
     },
+    {
+        "id": "architecture_fitness",
+        "title": "架构 fitness：用依赖/边界规则或结构测试自动检查架构约束",
+        "why": "架构约束若只靠口头约定，Agent 改动后容易悄悄越界；fitness function 把边界变成可执行的确定性检查。",
+        "maps_to": ["arch-boundaries", "arch-cohesion"],
+        "pattern": re.compile(
+            r"(importlinter|import-linter|dependency-cruiser|depcruise|archunit|architecture[_-]?test"
+            r"|test[_-]?architecture|no-restricted-imports|no-restricted-paths|eslint-plugin-boundaries"
+            r"|forbidden[_-]?imports?|module[_-]?boundar|tach\.toml)",
+            re.I,
+        ),
+        "path_match_re": re.compile(
+            r"(^|/)(\.importlinter|importlinter\.toml|tach\.toml|\.dependency-cruiser\.(?:js|cjs|mjs|json|ts))$",
+            re.I,
+        ),
+    },
+    {
+        "id": "actionable_feedback",
+        "title": "可行动反馈：pre-commit/autofix/自定义 lint 给 Agent 可自纠的反馈",
+        "why": "反馈信号若直接给出修复建议或能自动修复，Agent 更容易在到达人眼前自纠；只有报告不阻断往往不够。",
+        "maps_to": ["rel-output-check", "test-regression", "doc-claims-executed"],
+        "pattern": re.compile(
+            r"(pre-commit|pre_commit|lint-staged|lefthook|husky|autofix|auto-fix|fix-hint"
+            r"|suggested[ _-]?fix|--fix\b)",
+            re.I,
+        ),
+    },
+    {
+        "id": "harnessability",
+        "title": "可 harness 性：文档给出单条可复现验证命令（测试/检查）",
+        "why": "外层 harness 依赖可快速重复执行的验证命令；没有可复制的统一入口，Agent 只能猜怎么验证，反馈环不闭合。",
+        "maps_to": ["test-exist", "doc-claims-executed", "rel-delivery-verify", "ops-run"],
+        "pattern": re.compile(
+            r"(pytest|npm\s+(run\s+)?test|pnpm\s+(run\s+)?test|yarn\s+test|node\s+--test"
+            r"|make\s+(test|check|verify|lint)|just\s+(test|check|verify|lint)|tox\b|nox\b"
+            r"|auditkit\s+verify|pre-commit\s+run)",
+            re.I,
+        ),
+        "path_re": re.compile(
+            r"(^|/)(readme[^/]*\.md|agents\.md|claude\.md|contributing[^/]*\.md|makefile|justfile|tox\.ini|noxfile\.py)$",
+            re.I,
+        ),
+    },
+    {
+        "id": "multi_trial_eval",
+        "title": "多次 trial：对非确定性 Agent 输出重复运行并报告通过率/一致性",
+        "why": "模型输出每次不同；单次运行无法区分真实退化与噪声，评测应多次 trial 并统计一致性。",
+        "maps_to": ["test-evals", "test-repro", "test-trajectory"],
+        "pattern": re.compile(
+            r"(pass@k|pass_at_k|multiple[ _-]?trials"
+            r"|(?:n_trials|num_trials|trial_count|trials?|repeat(?:s|ed)?)\s*[:=]\s*(?:[2-9]|\d{2,})\b"
+            r"|runs_per_(?:case|task|item)|consistency_rate)",
+            re.I,
+        ),
+    },
+    {
+        "id": "grader_calibration",
+        "title": "评分器校准：确定性 grader 优先；LLM judge 需人工标注校准/一致性证据",
+        "why": "LLM-as-judge 有偏差且不稳定；应优先代码/规则 grader，并对 judge 与人工标注做校准。",
+        "maps_to": ["test-evals", "test-trajectory", "test-eval-version"],
+        "pattern": re.compile(
+            r"(llm[_-]?(?:as[_-]?a?[_-]?)?judge|judge[_-]?model|judge[_-]?calibrat"
+            r"|human[_-]?(?:label|annotat|agreement|calibrat)|inter[_-]?rater|cohen[_-]?kappa"
+            r"|agreement_rate|code[_-]?grader|deterministic[_-]?grader|grader[_-]?type|programmatic[_-]?grader)",
+            re.I,
+        ),
+    },
 ]
 
 
@@ -122,7 +195,7 @@ def _iter_scan_files(target: Path, self_path: Path):
         top = rel.split("/", 1)[0].lower() if "/" in rel else ""
         if top in _RUNTIME_TOPS or is_secret_like_name(rel):
             continue
-        if p.suffix.lower() not in _SCAN_EXTS:
+        if p.suffix.lower() not in _SCAN_EXTS and p.name.lower() not in _EXTRA_SCAN_NAMES:
             continue
         try:
             if p.stat().st_size > _MAX_BYTES:
@@ -131,6 +204,81 @@ def _iter_scan_files(target: Path, self_path: Path):
             continue
         count += 1
         yield rel, read_text(p, limit=_MAX_BYTES)
+
+
+_DOC_FENCE_RE = re.compile(r"^\s*(?:```|~~~)")
+_DOC_TOOL_RE = re.compile(
+    r"^(?:\$|>)?\s*(pytest|npm|pnpm|yarn|node|make|just|tox|nox|auditkit|pre-commit)\b(.*)$",
+    re.I,
+)
+_DOC_PY_MODULE_RE = re.compile(r"^(?:\$|>)?\s*(?:python3?|py)\s+-m\s+(?:pytest|tox|nox|auditkit)\b", re.I)
+_DOC_SUBCOMMANDS = {"test", "run", "exec", "dlx", "x", "check", "verify", "lint", "build", "install", "start", "ci"}
+_DOC_SINGLE_TOOL_RE = re.compile(r"^(?:pytest|tox|nox|auditkit)$", re.I)
+_RUN_CALL_RE = re.compile(
+    r"(?i)\b(?:run|run_always|popen|check_call|check_output|call)\s*\(\s*\[?\s*[\"\'](?:pytest|tox|nox|auditkit|pre-commit)\b"
+)
+
+
+def _looks_like_command(text: str) -> bool:
+    s = text.strip()
+    if _DOC_PY_MODULE_RE.match(s):
+        return True
+    m = _DOC_TOOL_RE.match(s)
+    if not m:
+        return False
+    rest = m.group(2).strip()
+    if not rest:
+        return False  # 单个工具名（如行内 `pytest`）不算可执行命令
+    first = rest.split()[0]
+    if "/" in first or "\\" in first:
+        return True
+    if first.startswith(("-", "/", "./", ".\\")) or (first.startswith("-") and "=" in first):
+        return True
+    if first.lower() in _DOC_SUBCOMMANDS:
+        return True
+    return bool(re.search(r"[\w.-]+\.(?:py|js|mjs|cjs|ts|sh|ps1|bat|cmd)$", first, re.I))
+
+
+def _command_file_candidate(line: str) -> str | None:
+    s = line.strip()
+    if not s or s.startswith(("#", ";", "[", "import ", "from ")):
+        return None
+    if "=" in s:
+        key, val = s.split("=", 1)
+        if key.strip().lower() in {"commands", "cmd", "test", "check", "verify", "lint"}:
+            s = val.strip()
+            if not s:
+                return None
+    if _looks_like_command(s):
+        return s
+    if _RUN_CALL_RE.search(line):
+        return s
+    return None
+
+
+def _doc_command_candidates(line: str, in_fence: bool) -> list[str]:
+    """只把真实命令形态的片段当候选：代码块内也要像命令，散文/注释/echo/行内工具名不算。"""
+    if in_fence:
+        if _looks_like_command(line) or _DOC_SINGLE_TOOL_RE.match(line.strip()):
+            return [line]
+        return []
+    out = [span for span in re.findall(r"`([^`]+)`", line) if _looks_like_command(span)]
+    if _looks_like_command(line):
+        out.append(line.strip())
+    return out
+
+
+def _record_cue_hit(row: dict, rel: str, lineno: int, is_test: bool, text: str) -> None:
+    if is_test:
+        row["test"] += 1
+    else:
+        row["non_test"] += 1
+    if len(row["hits"]) < _MAX_HITS_PER_CUE * 4:
+        snippet, _ = redact_text(text)
+        snippet = scrub_sensitive(snippet)
+        row["hits"].append({"path": rel, "line": lineno, "in_test": is_test, "snippet": snippet[:_SNIPPET_CHARS]})
+    if rel not in row["files"]:
+        row["files"].append(rel)
 
 
 def agent_practice_payload(target: Path) -> dict:
@@ -146,19 +294,50 @@ def agent_practice_payload(target: Path) -> dict:
         for spec in CUE_SPECS:
             if spec.get("ci_only") and not is_ci:
                 continue
+            if spec.get("path_re") and not spec["path_re"].search(rel):
+                continue
             row = cue_rows[spec["id"]]
+            if spec.get("path_match_re") and spec["path_match_re"].search(rel):
+                _record_cue_hit(row, rel, 1, is_test, f"[path] {rel}")
             for lineno, line in enumerate(lines, 1):
-                if not spec["pattern"].search(line):
+                if spec.get("path_re"):
+                    candidate = _command_file_candidate(line)
+                    if candidate is None or not spec["pattern"].search(candidate):
+                        continue
+                elif not spec["pattern"].search(line):
                     continue
-                if is_test:
-                    row["test"] += 1
-                else:
-                    row["non_test"] += 1
-                if len(row["hits"]) < _MAX_HITS_PER_CUE * 4:
-                    snippet, _ = redact_text(line.strip()[:_SNIPPET_CHARS])
-                    row["hits"].append({"path": rel, "line": lineno, "in_test": is_test, "snippet": snippet})
-                if rel not in row["files"]:
-                    row["files"].append(rel)
+                _record_cue_hit(row, rel, lineno, is_test, line.strip())
+    doc_spec = next(spec for spec in CUE_SPECS if spec["id"] == "harnessability")
+    doc_row = cue_rows["harnessability"]
+    doc_scanned = 0
+    for p in iter_files(target):
+        if doc_scanned >= 40:
+            break
+        try:
+            rel = p.relative_to(target).as_posix()
+        except ValueError:
+            continue
+        parts = rel.split("/")
+        if parts[0].lower() in _RUNTIME_TOPS or any(part.startswith(".") for part in parts[:-1]):
+            continue
+        if not _DOC_PATH_RE.search(rel) or is_secret_like_name(rel):
+            continue
+        try:
+            if p.stat().st_size > _MAX_BYTES:
+                continue
+        except OSError:
+            continue
+        doc_scanned += 1
+        in_fence = False
+        for lineno, line in enumerate(read_text(p, limit=_MAX_BYTES).splitlines(), 1):
+            if _DOC_FENCE_RE.match(line):
+                in_fence = not in_fence
+                continue
+            for candidate in _doc_command_candidates(line, in_fence):
+                if doc_spec["pattern"].search(candidate):
+                    _record_cue_hit(doc_row, rel, lineno, is_test_path(rel), line.strip())
+                    break
+
     cues = []
     for spec in CUE_SPECS:
         row = cue_rows[spec["id"]]
